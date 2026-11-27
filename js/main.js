@@ -7,7 +7,7 @@ import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsP
 import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=33';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
-import { bindAudioVisibility, createAudio } from './audio.js?v=4';
+import { bindAudioVisibility, createAudio } from './audio.js?v=34';
 import { finishDelay } from './sound-design.js?v=3';
 import { trackPageView } from './analytics.js?v=31';
 

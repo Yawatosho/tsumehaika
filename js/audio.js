@@ -147,7 +147,7 @@ export function createAudio(saved) {
   function loadTrack(key) {
     if (!decoded.has(key)) {
       const track = MUSIC[key];
-      const loading = fetch(new URL(`../assets/bgm/${track.file}`, import.meta.url)).then(response => {
+      const loading = fetch(new URL(`../assets/bgm/${track.file}?v=34`, import.meta.url)).then(response => {
         if (!response.ok) throw new Error(`BGM: ${response.status}`);
         return response.arrayBuffer();
       }).then(bytes => context.decodeAudioData(bytes)).then(buffer => ({
