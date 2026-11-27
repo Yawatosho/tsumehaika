@@ -3,13 +3,24 @@ import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoM
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, openAttempt, recordFinish, recordViewed } from './storage.js?v=15';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=33';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=33';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=34';
+import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=34';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
 import { finishDelay } from './sound-design.js?v=3';
 import { trackPageView } from './analytics.js?v=31';
+import { APP_BASE, readRoute, routeURL } from './routes.js?v=1';
+import { puzzleMetadata, updateMetadata } from './ogp.js?v=1';
+
+// Keep relative assets and hash links rooted at the app on every static entry page.
+document.querySelector('base').href = APP_BASE.href;
+const homeMetadata = {
+  title: 'ツメハイカ｜図書館の思考型パズル',
+  description: '10冊の本を指定手数以内に並べ替えるロジックパズル。通常問題集と今日の一問に挑戦。',
+  url: APP_BASE.href, image: new URL('assets/og.png?v=32', APP_BASE).href,
+  alt: 'ツメハイカ。請求記号ラベルの付いた4色の本。',
+};
 
 const main = document.querySelector('main');
 const gameMenu = document.querySelector('.game-menu');
@@ -22,6 +33,7 @@ audio.setTrack('menu');
 let catalog;
 let schedule;
 let session;
+let routedLocation;
 const motionEnabled = () => !reduced.matches && store.data.settings.animation;
 
 async function readJSON(name) {
@@ -61,7 +73,8 @@ function route() {
   session = null;
   gameMenu.open = false;
   if (dialog.open) dialog.close();
-  const [page, key, level] = location.hash.slice(2).split('/');
+  const parts = readRoute(location.href);
+  const [page, key, level] = parts;
   for (const link of document.querySelectorAll('.masthead nav a')) {
     if (link.hash === `#/${page === 'play' ? 'catalog' : page}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -92,6 +105,14 @@ function route() {
   } else {
     main.innerHTML = cover({ day: dailyPuzzle(today, schedule), today, startDate: schedule.startDate }, resumeFor(data, today));
   }
+  const canonicalParts = session?.day ? ['daily', session.day.date, level]
+    : session ? ['play', session.puzzle.id] : parts;
+  const canonical = routeURL(canonicalParts);
+  if (location.href !== canonical.href) history.replaceState(history.state, '', canonical);
+  routedLocation = location.href;
+  const requestedDay = page === 'daily' ? dailyPuzzle(key || today, schedule) : null;
+  updateMetadata(session ? puzzleMetadata(session.puzzle, session.day?.date, APP_BASE)
+    : requestedDay ? puzzleMetadata(requestedDay.puzzle, requestedDay.date, APP_BASE) : homeMetadata);
   audio.setTrack(session ? 'puzzle' : 'menu');
   window.scrollTo(0, 0);
   focusHeading();
@@ -154,7 +175,7 @@ function resultHTML(active) {
       <p class="result-count"><span class="result-moves"><b>${game.cursor}</b>手</span>${countDetail ? `<span class="result-note">${countDetail}</span>` : ''}</p>
     </div>
     <div class="result-actions">
-      ${next ? `<a class="button primary" href="#/play/${next.id}">次の問題へ</a>` : ''}
+      ${next ? `<a class="button primary" href="play/${next.id}/">次の問題へ</a>` : ''}
       ${over ? '<button class="button primary" data-action="restart">やり直す</button>' : ''}
       ${day ? `<div class="result-share">
         <button class="button" type="button" data-action="share">結果を共有</button>
@@ -419,7 +440,7 @@ function dailyShare({ day, puzzle, game, attempt }) {
   const status = attempt.result === 'over' ? '配架完了' : attempt.result === 'assisted' ? '解答閲覧後に正解' : '正解';
   return {
     text: shareText(moveTitle(puzzle.min_moves), status, day.date, game.cursor, puzzle.min_moves),
-    url: new URL(`#/daily/${day.date}`, location.href).href,
+    url: routeURL(['daily', day.date]).href,
   };
 }
 
@@ -466,6 +487,18 @@ document.addEventListener('click', event => {
   if (gameMenu.open && (!gameMenu.contains(event.target) || event.target.closest('.game-menu nav a'))) {
     gameMenu.open = false;
   }
+  const link = event.target.closest?.('a[href]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+    || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
+  const url = new URL(link.href);
+  const [page, key] = readRoute(url.href);
+  const internalHash = url.pathname === APP_BASE.pathname && url.hash.startsWith('#/');
+  const internalPuzzle = ['play', 'daily'].includes(page) && key
+    && url.pathname === new URL(`${page}/${key}/`, APP_BASE).pathname;
+  if (url.origin !== APP_BASE.origin || !(internalHash || internalPuzzle)) return;
+  event.preventDefault();
+  history.pushState(null, '', url);
+  route();
 });
 
 gameMenu.addEventListener('keydown', event => {
@@ -595,7 +628,7 @@ main.addEventListener('change', event => {
     const unanswered = event.target.checked;
     store.data.settings.unansweredOnly = unanswered;
     store.save();
-    const [, moves, level] = location.hash.slice(2).split('/');
+    const [, moves, level] = readRoute(location.href);
     main.innerHTML = catalogPage(catalog, store.data, Number(moves), level, unanswered);
     main.querySelector('#unanswered').focus({ preventScroll: true });
   }
@@ -617,10 +650,10 @@ function watchTokyoDate() {
     const today = tokyoDate();
     if (today === lastDate) return;
     lastDate = today;
-    const [page, key] = location.hash.slice(2).split('/');
+    const [page, key] = readRoute(location.href);
     if (page === 'daily' && session?.day) {
       // Pin the open puzzle so a refresh still returns to the player's board.
-      if (!key) history.replaceState(history.state, '', `#/daily/${session.day.date}`);
+      if (!key) history.replaceState(history.state, '', routeURL(['daily', session.day.date]));
       updateDailyNotice(today);
     } else if (!page || page === 'records' || page === 'daily-archive' || (page === 'daily' && !key)) route();
   }
@@ -640,7 +673,9 @@ try {
   catalog = catalogFrom(bank);
   schedule = makeDailySchedule(dailyBankFrom(dailyBank).puzzles, config);
   document.documentElement.classList.toggle('no-animation', !store.data.settings.animation);
-  window.addEventListener('hashchange', route);
+  const onLocationChange = () => { if (location.href !== routedLocation) route(); };
+  window.addEventListener('hashchange', onLocationChange);
+  window.addEventListener('popstate', onLocationChange);
   route();
   watchTokyoDate();
 } catch (error) {

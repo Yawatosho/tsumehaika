@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1200">
+  <title>ツメハイカ 第001問 OGPサンプル</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    html, body { width: 1200px; height: 630px; min-height: 0; overflow: hidden; }
+    .ogp { width: 1200px; height: 630px; padding: 36px 48px; }
+    .heading { height: 134px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .problem-number { font-size: 23px; font-weight: 600; line-height: 1.4; color: var(--color-muted); }
+    .problem-title { margin-top: 7px; font-size: 64px; font-weight: 750; letter-spacing: -.04em; line-height: 1.2; }
+    .brand { display: flex; gap: 10px; align-items: center; padding-top: 36px; }
+    .brand img { width: 43px; height: 43px; }
+    .brand span { font-size: 36px; font-weight: 820; letter-spacing: -.035em; line-height: 1; }
+    .initial { height: 326px; padding: 42px 30px 30px; border-radius: 24px; background: var(--color-surface); }
+    .books { height: 240px; gap: 8px; }
+    .sample-book { display: grid; align-items: end; height: 100%; min-width: 0; }
+    .spine { --label-bottom: 18px; border-radius: 8px; }
+    .book-label { inset-inline: 6px; border-radius: 3px; font-size: 32px; }
+    .book-label > span { border-top-width: 2px; }
+    .shelf-plank { height: 4px; margin-top: 5px; }
+    .rules { padding: 24px 4px 0; }
+    .goal { font-size: 30px; font-weight: 700; line-height: 1.5; letter-spacing: -.025em; }
+    .move-rule { margin-top: 7px; font-size: 23px; font-weight: 500; line-height: 1.5; color: var(--color-muted); letter-spacing: -.025em; }
+    .move-rule strong { font-weight: 700; color: var(--color-text); }
+  </style>
+</head>
+<body>
+  <main class="ogp">
+    <header class="heading">
+      <div><p class="problem-number" id="problem-number"></p><h1 class="problem-title" id="problem-title"></h1></div>
+      <div class="brand"><img src="../assets/favicon.svg" alt=""><span>ツメハイカ</span></div>
+    </header>
+    <section class="initial" aria-label="問題の初期配置">
+      <div class="books" id="books"></div><div class="shelf-plank"></div>
+    </section>
+    <footer class="rules">
+      <p class="goal">ラベル上段の番号を、小さい順に。</p>
+      <p class="move-rule">1手で<strong>1冊</strong>、または<strong>隣り合う2冊</strong>を好きな位置へ。2冊の順序はそのまま。</p>
+    </footer>
+  </main>
+  <script type="module">
+    import { booksFor } from '../js/books.js';
+    import { bookSpine } from '../js/ui.js';
+    import { moveTitle, numberOf } from '../js/problems.js';
+    import { dailyPuzzle, dateLabel, makeDailySchedule } from '../js/daily.js';
+    const date = new URLSearchParams(location.search).get('date');
+    const { puzzles } = await fetch(date ? '../data/shelf_daily_puzzles.json' : '../data/shelf_puzzles.json').then(response => response.json());
+    const schedule = date ? makeDailySchedule(puzzles, await fetch('../data/daily-schedule.json').then(response => response.json())) : null;
+    const puzzle = date ? dailyPuzzle(date, schedule)?.puzzle : puzzles[0];
+    if (!puzzle) throw new Error('指定日の問題がありません。');
+    window.renderOGP = (puzzle, date = null) => {
+      const designs = booksFor(puzzle);
+      const meta = date ? `今日の一問　${dateLabel(date)}` : `第${numberOf(puzzle)}問`;
+      document.title = `ツメハイカ ${meta} OGPサンプル`;
+      document.querySelector('#problem-number').textContent = meta;
+      document.querySelector('#problem-title').textContent = moveTitle(puzzle.min_moves);
+      document.querySelector('#books').innerHTML = puzzle.books.map(id =>
+        `<div class="sample-book" data-book-id="${id}">${bookSpine(designs[id])}</div>`).join('');
+    };
+    window.renderOGP(puzzle, date);
+    await document.fonts.ready;
+    window.ogpReady = true;
+  </script>
+</body>
+</html>

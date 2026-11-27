@@ -158,11 +158,11 @@ export function cover({ day, today, startDate }, resume) {
       </div>
     </section>
     <section class="cover-menu" aria-label="メニュー">
-      <a class="menu-row daily-entry" href="#/daily"><div class="daily-menu-title">
+      <a class="menu-row daily-entry" href="${day ? `daily/${day.date}/` : '#/daily'}"><div class="daily-menu-title">
         <time datetime="${today}">${dateLabel(today)}</time><strong>今日の一問</strong></div>
         <span class="menu-detail">${dailyInfo}</span><i aria-hidden="true"></i></a>
       <a class="daily-archive-link" href="#/daily-archive">過去7日分の問題と解答</a>
-      ${resume ? `<a class="menu-row resume-entry" href="#/${resume.date ? `daily/${resume.date}` : `play/${resume.id}`}"><strong>続きから</strong><span>${resume.date ? `今日の一問 ${dateLabel(resume.date)}` : `第${numberOf(resume)}問`}</span></a>` : ''}
+      ${resume ? `<a class="menu-row resume-entry" href="${resume.date ? `daily/${resume.date}/` : `play/${resume.id}/`}"><strong>続きから</strong><span>${resume.date ? `今日の一問 ${dateLabel(resume.date)}` : `第${numberOf(resume)}問`}</span></a>` : ''}
       <a class="menu-row" href="#/catalog"><strong>問題集</strong><i aria-hidden="true"></i></a>
       <a class="menu-row" href="#/help"><strong>遊び方</strong><i aria-hidden="true"></i></a>
       <a class="menu-row" href="#/records"><strong>解答記録</strong><i aria-hidden="true"></i></a>

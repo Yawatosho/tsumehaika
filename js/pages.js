@@ -1,7 +1,7 @@
 import { dailyPuzzle, dailyStreaks, dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 import { attemptKey, hasStartedAttempt, isCleared } from './storage.js?v=14';
-import { bookSpine, progress } from './ui.js?v=33';
+import { bookSpine, progress } from './ui.js?v=34';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
 const crumb = (url, label, current) =>
@@ -31,7 +31,7 @@ export function catalogPage(catalog, data, moves, difficulty, unanswered = false
           : record?.assisted ? ['assisted', '○', '解答閲覧後に正解']
           : record?.viewed ? ['viewed', '◇', '解答閲覧済み']
           : playing.has(puzzle.id) ? ['playing', '・', 'プレイ途中'] : ['new', '', '未解答'];
-        return `<li><a class="puzzle-cell ${status[0]}" href="#/play/${puzzle.id}" aria-label="第${numberOf(puzzle)}問 ${status[2]}">
+        return `<li><a class="puzzle-cell ${status[0]}" href="play/${puzzle.id}/" aria-label="第${numberOf(puzzle)}問 ${status[2]}">
           ${numberOf(puzzle)}<span aria-hidden="true">${status[1]}</span></a></li>`;
       }).join('')}
       </ul>
@@ -95,7 +95,7 @@ function dailyRecords(data, schedule, today) {
         const status = record.solved ? '自力正解' : record.assisted ? '解答閲覧後に正解'
           : record.viewed ? '解答閲覧済み' : record.best ? '配架完了' : 'プレイ途中';
         const best = record.best ? ` ／ 最少${record.best}手` : '';
-        return `<li><a href="#/daily/${date}">
+        return `<li><a href="daily/${date}/">
           <span class="daily-list-info"><time datetime="${date}">${dateLabel(date)}</time>
             <small>${moveTitle(puzzle.min_moves)}${best}</small></span>
           <span class="daily-list-status${isCleared(record) ? ' cleared' : ''}">${status}${record.solved && record.viewed ? '<small>解答閲覧済み</small>' : ''}</span>
@@ -143,7 +143,7 @@ export function dailyArchivePage(schedule, today) {
     <p class="archive-description">解答は出題日の翌日、日本時間の午前0時に公開します。</p>
     ${days.length ? `<ul class="daily-archive">${days.map(({ date, puzzle }) => `<li>
       <div><time datetime="${date}">${dateLabel(date)}</time><small>${moveTitle(puzzle.min_moves)}</small></div>
-      <div class="archive-actions"><a class="button" href="#/daily/${date}">問題</a><a class="button" href="#/daily/${date}/solution">解答</a></div>
+      <div class="archive-actions"><a class="button" href="daily/${date}/">問題</a><a class="button" href="daily/${date}/#/daily/${date}/solution">解答</a></div>
     </li>`).join('')}</ul>` : '<p class="empty">過去7日分の公開済み問題はありません。</p>'}
     <a class="button" href="#/daily">今日の一問へ</a>
   </div>`;
@@ -151,7 +151,7 @@ export function dailyArchivePage(schedule, today) {
 
 export function helpPage(catalog, data) {
   const practice = catalog.chapters.get(2)?.find(puzzle => puzzle.relative_difficulty === 'easy' && !isCleared(data.records[puzzle.id]));
-  const practiceLink = practice ? `#/play/${practice.id}` : '#/catalog/2/easy';
+  const practiceLink = practice ? `play/${practice.id}/` : '#/catalog/2/easy';
   return `<div class="page contents-page">
     ${crumb('#/', 'トップ', '遊び方')}
     <div class="page-heading"><h1 id="page-title" tabindex="-1">遊び方</h1></div>

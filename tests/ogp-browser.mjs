@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { booksFor } from '../js/books.js';
+import { puzzleMetadata, SITE_URL } from '../js/ogp.js';
+import { serveSite } from '../scripts/site-server.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const manifest = JSON.parse(await readFile(resolve(root, 'assets/ogp/manifest.json')));
+const normal = JSON.parse(await readFile(resolve(root, 'data/shelf_puzzles.json'))).puzzles;
+const daily = JSON.parse(await readFile(resolve(root, 'data/shelf_daily_puzzles.json'))).puzzles;
+const puzzles = new Map([...normal, ...daily].map(puzzle => [puzzle.id, puzzle]));
+const site = process.argv.includes('--live')
+  ? { base: SITE_URL, close: async () => {} }
+  : await serveSite(root, '/ogp-qa/');
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route('https://www.googletagmanager.com/**', route => route.fulfill({ body: '' }));
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-11-28T03:00:00Z'));
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+  // Request the real static response as a crawler, before any browser JavaScript runs.
+  let next = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (next < manifest.puzzles.length) {
+      const entry = manifest.puzzles[next++];
+      const response = await context.request.get(new URL(entry.path.replace('index.html', ''), site.base).href,
+        { headers: { 'User-Agent': 'Twitterbot/1.0' } });
+      assert.equal(response.status(), 200, entry.path);
+      const html = await response.text();
+      assert.equal(html, await readFile(resolve(root, entry.path), 'utf8'), entry.path);
+      const meta = puzzleMetadata(puzzles.get(entry.id), entry.date);
+      assert.ok(html.includes(`<meta property="og:image" content="${meta.image}">`), entry.path);
+      const image = await context.request.get(new URL(entry.image, site.base).href);
+      assert.equal(image.status(), 200);
+      assert.equal(image.headers()['content-type'], 'image/png');
+      assert.equal(createHash('sha256').update(await image.body()).digest('hex'), entry.sha256, entry.image);
+    }
+  }));
+  console.log('HTTP crawler checks passed for all 725 pages and PNGs.');
+
+  async function checkEntry(entry) {
+    await page.goto(site.base + entry.path.replace('index.html', ''));
+    await page.locator('#board .book').first().waitFor();
+    const puzzle = puzzles.get(entry.id);
+    const designs = booksFor(puzzle);
+    assert.deepEqual(await page.locator('#board .book-label b').allTextContents(), puzzle.books.map(id => designs[id].code));
+    assert.equal(page.url(), new URL(entry.path.replace('index.html', ''), site.base).href);
+    const meta = puzzleMetadata(puzzle, entry.date, site.base);
+    assert.equal(await page.title(), meta.title);
+    assert.equal(await page.locator('meta[property="og:image"]').getAttribute('content'), meta.image);
+    await page.reload();
+    await page.locator('#board .book').first().waitFor();
+    assert.equal(await page.locator('#count b').textContent(), '0');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  }
+  for (const moves of [2, 3, 4, 5]) await checkEntry(manifest.puzzles.find(entry => !entry.date && entry.moves === moves));
+  const today = manifest.puzzles.find(entry => entry.date === '2026-11-28');
+  await checkEntry(today);
+  await mkdir('/private/tmp/tsume-ogp-qa', { recursive: true });
+  await page.screenshot({ path: '/private/tmp/tsume-ogp-qa/daily-mobile.png' });
+  // Follow root-based hash links, then traverse between path-only puzzle URLs.
+  await page.locator('.wordmark').click();
+  await page.getByRole('link', { name: '問題集', exact: true }).last().click();
+  await page.locator('.chapter[href="#/catalog/2"]').click();
+  await page.locator('a[href="play/SP-1001/"]').click();
+  await page.waitForURL(site.base + 'play/SP-1001/');
+  await page.goBack();
+  await page.waitForURL(site.base + '#/catalog/2');
+  await page.locator('.puzzle-grid').waitFor();
+  assert.equal(await page.locator('#board').count(), 0);
+  await page.goForward();
+  await page.locator('#board .book').first().waitFor();
+  await page.goto(site.base + '#/play/SP-1002');
+  await page.waitForURL(site.base + 'play/SP-1002/');
+  await page.goBack();
+  await page.waitForURL(site.base + 'play/SP-1001/');
+  await page.locator('.problem-meta').filter({ hasText: '第001問' }).waitFor();
+  assert.equal(await page.locator('.problem-meta').textContent(), '第001問');
+  await page.goForward();
+  await page.waitForURL(site.base + 'play/SP-1002/');
+  await page.locator('.problem-meta').filter({ hasText: '第002問' }).waitFor();
+  assert.equal(await page.locator('.problem-meta').textContent(), '第002問');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: '/private/tmp/tsume-ogp-qa/normal-desktop.png' });
+  // Future entry pages retain the game's release-date gate.
+  await page.goto(site.base + 'daily/' + manifest.endDate + '/');
+  await page.getByRole('heading', { name: '今日の一問', exact: true }).waitFor();
+  assert.equal(await page.locator('#board').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('Direct URLs, reload, legacy links, metadata, navigation history and release-date gating passed.');
+} finally {
+  await browser?.close();
+  await site.close();
+}
