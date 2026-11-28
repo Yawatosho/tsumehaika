@@ -64,6 +64,11 @@ try {
     assert.equal(await page.locator('#count b').textContent(), '0');
     const share = page.getByRole('link', { name: '問題をXで共有', exact: true });
     assert.equal(await share.count(), 1);
+    assert.equal(await page.locator('main').getByRole('link', { name: /^(問題集に戻る|過去7日分)$/ }).count(), 0);
+    assert.ok(await page.locator('.secondary-actions-end').evaluate(row => {
+      const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
+      return save.top === share.top && save.right < share.left && share.right <= innerWidth;
+    }));
     assert.equal(await share.getAttribute('target'), '_blank');
     const intent = new URL(await share.getAttribute('href'));
     assert.equal(intent.origin + intent.pathname, 'https://twitter.com/intent/tweet');
@@ -77,6 +82,17 @@ try {
   for (const moves of [2, 3, 4, 5]) await checkEntry(manifest.puzzles.find(entry => !entry.date && entry.moves === moves));
   const today = manifest.puzzles.find(entry => entry.date === '2026-11-28');
   await checkEntry(today);
+  for (const width of [320, 375, 390, 430, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.locator('.secondary-actions-end').evaluate(row => {
+      const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
+      return save.top === share.top && save.right < share.left && share.right <= innerWidth
+        && document.documentElement.scrollWidth === innerWidth;
+    }));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator('.masthead').count(), 1);
   await mkdir('/private/tmp/tsume-ogp-qa', { recursive: true });
   await page.screenshot({ path: '/private/tmp/tsume-ogp-qa/daily-mobile.png' });
   const shareBefore = await page.locator('[data-share-problem]').getAttribute('href');

@@ -118,7 +118,11 @@ try {
     assert.equal(views.at(-1).page_location, `${base}play/SP-1001/`);
     assert.equal(views.at(-1).page_referrer, `${base}#/catalog/2`);
     const auxiliary = page.getByRole('group', { name: '補助操作' });
-    assert.deepEqual(await auxiliary.locator('.button').allTextContents(), ['ヒント', '解答を見る', '問題画像を保存', '問題集に戻る']);
+    assert.deepEqual(await auxiliary.locator('.button').allTextContents(), ['ヒント', '解答を見る', '問題画像を保存', '問題をXで共有']);
+    assert.ok(await auxiliary.locator('.secondary-actions-end').evaluate(row => {
+      const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
+      return save.top === share.top && save.right < share.left && share.right <= innerWidth;
+    }));
     assert.equal(await auxiliary.locator('.button svg[aria-hidden="true"]').count(), 4);
     if (width === 320) {
       const hint = await auxiliary.getByRole('button', { name: 'ヒント', exact: true }).boundingBox();
@@ -253,7 +257,7 @@ try {
   await desktop.getByRole('heading', { name: '二手詰め', exact: true }).waitFor();
   const initial = await layout(desktop);
   assert.equal((await desktop.locator('.play-surface').boundingBox()).width, 640);
-  assert.equal(await desktop.getByRole('link', { name: '問題集に戻る' }).count(), 1);
+  assert.equal(await desktop.getByRole('link', { name: '問題集に戻る' }).count(), 0);
   await capture(desktop, 'play-1440');
   const initialDesktopPositions = await positionsBelowShelf(desktop);
   await book(desktop, 0).click();
@@ -460,7 +464,7 @@ try {
   await desktop.locator('.level-nav [aria-current][href="#/catalog/2/normal"]').waitFor();
   assert.equal(await desktop.getByLabel('未解答のみ').isChecked(), true);
   await desktop.locator('.puzzle-cell').first().click();
-  await desktop.getByRole('link', { name: '問題集に戻る' }).click();
+  await desktop.goBack();
   await desktop.locator('.level-nav [aria-current][href="#/catalog/2/normal"]').waitFor();
   assert.equal(await desktop.getByLabel('未解答のみ').isChecked(), true);
   await desktop.reload();
@@ -689,7 +693,8 @@ try {
   await archive.getByRole('button', { name: '解答を見る', exact: true }).click();
   await archive.getByRole('dialog').getByRole('button', { name: '戻る', exact: true }).click();
   assert.equal(await counter(archive), 1);
-  await archive.getByRole('link', { name: '過去7日分', exact: true }).click();
+  await archive.getByLabel('メニュー', { exact: true }).click();
+  await archive.getByRole('navigation').getByRole('link', { name: '過去7日分', exact: true }).click();
   await archive.locator('.daily-archive li').first().getByRole('link', { name: '解答', exact: true }).click();
   await archive.getByRole('dialog').getByRole('button', { name: '解答を見る', exact: true }).click();
   await archive.getByRole('heading', { name: '解答手順', exact: true }).waitFor();

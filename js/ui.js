@@ -74,7 +74,6 @@ const actionPaths = {
   solution: 'M12 6.5C9.5 4.2 6.4 4 3 5v13c3.4-1 6.5-.8 9 1.5 2.5-2.3 5.6-2.5 9-1.5V5c-3.4-1-6.5-.8-9 1.5zM12 6.5v13',
   'save-image': 'M12 3v12m-4-4 4 4 4-4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
   'share-problem': 'M12 16V3m-4 4 4-4 4 4M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7',
-  catalog: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   'close-solution': 'm11 5-7 7 7 7m-7-7h16',
 };
 
@@ -93,7 +92,6 @@ function auxiliaryButton(action, label) {
 }
 
 export function playHeader(puzzle, day, replay) {
-  const catalog = `#/catalog/${puzzle.min_moves}/${puzzle.relative_difficulty}`;
   const firstMoveOnly = replay?.firstMoveOnly;
   const solutionAvailable = !day || day.date < tokyoDate();
   const level = [replay && moveTitle(puzzle.min_moves), !day && DIFFICULTIES[puzzle.relative_difficulty]].filter(Boolean).join(' ／ ');
@@ -128,11 +126,8 @@ export function playHeader(puzzle, day, replay) {
           ${auxiliaryButton('solution', '解答を見る')}</div>`}
         ${day && solutionAvailable ? `<div class="secondary-actions-start">${auxiliaryButton('solution', '解答を見る')}</div>` : ''}
         <div class="secondary-actions-end">${auxiliaryButton('save-image', '問題画像を保存')}
-          ${day ? '<a class="button" href="#/daily-archive">過去7日分</a>' : `<a class="button" href="${catalog}">${actionIcon('catalog', 16)}<span>問題集に戻る</span></a>`}</div>`}
+          <a class="button" data-share-problem href="${xIntentURL(problemShare(puzzle, day)).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer">${actionIcon('share-problem', 16)}<span>問題をXで共有</span></a></div>`}
     </div>
-    ${replay ? '' : `<div class="problem-share">
-      <a class="button" data-share-problem href="${xIntentURL(problemShare(puzzle, day)).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer">${actionIcon('share-problem', 16)}<span>問題をXで共有</span></a>
-    </div>`}
     ${replay ? '' : '<p id="image-status" class="image-status" role="status"></p>'}
     ${replay ? '' : `<details class="move-log">
         <summary>移動履歴 <span id="history-count"></span></summary>

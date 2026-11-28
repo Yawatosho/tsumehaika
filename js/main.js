@@ -3,8 +3,8 @@ import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoM
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, openAttempt, recordFinish, recordViewed } from './storage.js?v=15';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=35';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=35';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=36';
+import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=36';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
@@ -182,7 +182,6 @@ function resultHTML(active) {
         <button class="button" type="button" data-action="share">結果を共有</button>
         <a class="button${over ? '' : ' primary'}" href="${intent.replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer">Xで共有</a>
       </div>` : ''}
-      ${!over && !day ? `<a class="button" href="#/catalog/${puzzle.min_moves}/${puzzle.relative_difficulty}">問題集に戻る</a>` : ''}
     </div>
     ${day ? '<div id="share-status" class="share-status" aria-live="polite"></div>' : ''}
   </section>`;
@@ -271,7 +270,6 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
     for (const name of ['victory-motion', 'awaiting-result', 'awaiting-details']) result.classList.toggle(name, staged);
     result.inert = staged;
     if (!completed) document.querySelector('#result-announcement').textContent = '';
-    if (!session.day) document.querySelector('.secondary-actions a').hidden = completed && cursor <= puzzle.min_moves;
     document.querySelector('#history-count').textContent = game.cursor ? `${game.cursor}手` : '';
     const moves = game.moves.slice(0, cursor);
     document.querySelector('#history').innerHTML = moves.length
