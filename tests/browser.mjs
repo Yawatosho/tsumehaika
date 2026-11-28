@@ -121,7 +121,10 @@ try {
     assert.deepEqual(await auxiliary.locator('.button').allTextContents(), ['ヒント', '解答を見る', '問題画像を保存', '問題をXで共有']);
     assert.ok(await auxiliary.locator('.secondary-actions-end').evaluate(row => {
       const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
-      return save.top === share.top && save.right < share.left && share.right <= innerWidth;
+      const upper = row.parentElement.querySelector('.secondary-actions-start').getBoundingClientRect();
+      return save.top === share.top && save.right < share.left && share.right <= innerWidth
+        && upper.bottom < save.top && Math.abs((save.left + share.right) / 2 - innerWidth / 2) < 1
+        && Math.abs((upper.left + upper.right) / 2 - innerWidth / 2) < 1;
     }));
     assert.equal(await auxiliary.locator('.button svg[aria-hidden="true"]').count(), 4);
     if (width === 320) {

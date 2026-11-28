@@ -67,7 +67,8 @@ try {
     assert.equal(await page.locator('main').getByRole('link', { name: /^(問題集に戻る|過去7日分)$/ }).count(), 0);
     assert.ok(await page.locator('.secondary-actions-end').evaluate(row => {
       const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
-      return save.top === share.top && save.right < share.left && share.right <= innerWidth;
+      return save.top === share.top && save.right < share.left && share.right <= innerWidth
+        && (innerWidth > 440 || Math.abs((save.left + share.right) / 2 - innerWidth / 2) < 1);
     }));
     assert.equal(await share.getAttribute('target'), '_blank');
     const intent = new URL(await share.getAttribute('href'));
@@ -87,6 +88,7 @@ try {
     assert.ok(await page.locator('.secondary-actions-end').evaluate(row => {
       const [save, share] = [...row.children].map(node => node.getBoundingClientRect());
       return save.top === share.top && save.right < share.left && share.right <= innerWidth
+        && (innerWidth > 440 || Math.abs((save.left + share.right) / 2 - innerWidth / 2) < 1)
         && document.documentElement.scrollWidth === innerWidth;
     }));
   }
