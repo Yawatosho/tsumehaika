@@ -527,7 +527,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
 }
 .secondary-actions-start, .secondary-actions-end { display: flex; flex-wrap: wrap; gap: 6px; }
 .secondary-actions-end { margin-inline-start: auto; justify-content: flex-end; }
-.secondary-actions .button {
+.problem-share { display: flex; justify-content: flex-end; margin-block: var(--space-sm); }
+.secondary-actions .button, .problem-share .button {
   gap: 6px;
   padding-inline: 10px;
   border: 1px solid var(--color-shelf);
@@ -536,10 +537,10 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
   color: var(--color-muted);
   box-shadow: none;
 }
-.secondary-actions .button svg { flex: none; }
+.secondary-actions .button svg, .problem-share .button svg { flex: none; }
 .secondary-actions [hidden] { display: none; }
-.secondary-actions .button:is(:hover, :active) { background: var(--color-indicator); color: var(--color-text); }
-.secondary-actions .button:active { transform: none; }
+.secondary-actions .button:is(:hover, :active), .problem-share .button:is(:hover, :active) { background: var(--color-indicator); color: var(--color-text); }
+.secondary-actions .button:active, .problem-share .button:active { transform: none; }
 .image-status:not(:empty) { margin-bottom: var(--space-sm); color: var(--color-muted); font-size: .84rem; }
 .move-log { border-top: 1px solid var(--color-shelf); }
 .move-log summary { min-height: 44px; padding-block: 10px; font-size: .87rem; font-weight: 700; }

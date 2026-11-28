@@ -23,6 +23,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.route('https://www.googletagmanager.com/**', route => route.fulfill({ body: '' }));
+  await context.route('https://twitter.com/intent/tweet?**', route => route.fulfill({ body: 'X composer preview' }));
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T03:00:00Z'));
   const errors = [];
@@ -61,6 +62,16 @@ try {
     await page.reload();
     await page.locator('#board .book').first().waitFor();
     assert.equal(await page.locator('#count b').textContent(), '0');
+    const share = page.getByRole('link', { name: '問題をXで共有', exact: true });
+    assert.equal(await share.count(), 1);
+    assert.equal(await share.getAttribute('target'), '_blank');
+    const intent = new URL(await share.getAttribute('href'));
+    assert.equal(intent.origin + intent.pathname, 'https://twitter.com/intent/tweet');
+    assert.equal(intent.searchParams.get('url'), page.url());
+    assert.ok(intent.searchParams.get('text').includes(`この配置、${puzzle.min_moves}手で並べられますか？`));
+    assert.ok(!/正解|挑戦中|解答閲覧|\d \/ \d手/.test(intent.searchParams.get('text')));
+    const label = entry.date ? `今日の一問\n${entry.date.replaceAll('-', '.')}` : `第${String(Number(puzzle.id.slice(3)) - 1000).padStart(3, '0')}問`;
+    assert.ok(intent.searchParams.get('text').includes(label));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   }
   for (const moves of [2, 3, 4, 5]) await checkEntry(manifest.puzzles.find(entry => !entry.date && entry.moves === moves));
@@ -68,6 +79,21 @@ try {
   await checkEntry(today);
   await mkdir('/private/tmp/tsume-ogp-qa', { recursive: true });
   await page.screenshot({ path: '/private/tmp/tsume-ogp-qa/daily-mobile.png' });
+  const shareBefore = await page.locator('[data-share-problem]').getAttribute('href');
+  const popupReady = page.waitForEvent('popup');
+  await page.getByRole('link', { name: '問題をXで共有', exact: true }).click();
+  const popup = await popupReady;
+  await popup.waitForLoadState();
+  assert.equal(popup.url(), shareBefore);
+  assert.equal(new URL(popup.url()).searchParams.get('text'),
+    `ツメハイカ　今日の一問\n2026.11.28\n\nこの配置、${today.moves}手で並べられますか？\n\n#ツメハイカ`);
+  await popup.close();
+  await page.locator('#board [data-index="0"]').click();
+  await page.locator('[data-gap]').first().click();
+  assert.equal(await page.locator('#count b').textContent(), '1');
+  assert.equal(await page.locator('[data-share-problem]').getAttribute('href'), shareBefore);
+  await page.getByRole('button', { name: '一手戻す', exact: true }).click();
+  assert.equal(await page.locator('#count b').textContent(), '0');
   // Follow root-based hash links, then traverse between path-only puzzle URLs.
   await page.locator('.wordmark').click();
   await page.getByRole('link', { name: '問題集', exact: true }).last().click();
@@ -78,6 +104,7 @@ try {
   await page.waitForURL(site.base + '#/catalog/2');
   await page.locator('.puzzle-grid').waitFor();
   assert.equal(await page.locator('#board').count(), 0);
+  assert.equal(await page.locator('[data-share-problem]').count(), 0);
   await page.goForward();
   await page.locator('#board .book').first().waitFor();
   await page.goto(site.base + '#/play/SP-1002');
@@ -97,7 +124,7 @@ try {
   await page.getByRole('heading', { name: '今日の一問', exact: true }).waitFor();
   assert.equal(await page.locator('#board').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Direct URLs, reload, legacy links, metadata, navigation history and release-date gating passed.');
+  console.log('Direct URLs, reload, legacy links, metadata, navigation history, pre-solve X sharing and release-date gating passed.');
 } finally {
   await browser?.close();
   await site.close();

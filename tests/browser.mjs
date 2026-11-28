@@ -568,7 +568,7 @@ try {
   const dailyLink = `${base}daily/${config.startDate}/`;
   await page.context().route('https://twitter.com/intent/tweet?**', route => route.fulfill({ body: 'X Web Intent' }));
   const popupReady = page.waitForEvent('popup');
-  await page.getByRole('link', { name: 'Xで共有' }).click();
+  await page.getByRole('link', { name: 'Xで共有', exact: true }).click();
   const popup = await popupReady;
   const intent = new URL(popup.url());
   assert.equal(intent.origin + intent.pathname, 'https://twitter.com/intent/tweet');

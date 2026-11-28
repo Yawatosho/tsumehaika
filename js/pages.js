@@ -1,7 +1,7 @@
 import { dailyPuzzle, dailyStreaks, dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 import { attemptKey, hasStartedAttempt, isCleared } from './storage.js?v=14';
-import { bookSpine, progress } from './ui.js?v=34';
+import { bookSpine, progress } from './ui.js?v=35';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
 const crumb = (url, label, current) =>

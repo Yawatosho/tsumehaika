@@ -3,8 +3,8 @@ import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoM
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, openAttempt, recordFinish, recordViewed } from './storage.js?v=15';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=34';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=34';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=35';
+import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=35';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
@@ -12,6 +12,7 @@ import { finishDelay } from './sound-design.js?v=3';
 import { trackPageView } from './analytics.js?v=31';
 import { APP_BASE, readRoute, routeURL } from './routes.js?v=1';
 import { puzzleMetadata, updateMetadata } from './ogp.js?v=1';
+import { xIntentURL } from './sharing.js?v=1';
 
 // Keep relative assets and hash links rooted at the app on every static entry page.
 document.querySelector('base').href = APP_BASE.href;
@@ -165,7 +166,7 @@ function resultHTML(active) {
   const assisted = attempt.result === 'assisted';
   const next = !over && !day ? upcomingPuzzle(puzzle) : null;
   const countDetail = over ? `指定${puzzle.min_moves}手` : game.cursor === puzzle.min_moves ? '最短' : '';
-  const intent = day ? `https://twitter.com/intent/tweet?${new URLSearchParams(dailyShare(active))}` : '';
+  const intent = day ? xIntentURL(dailyShare(active)) : '';
   return `<section class="result ${over ? 'over-limit' : 'success'}" aria-labelledby="result-title">
     <div class="result-summary">
       <div>
