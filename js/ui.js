@@ -17,11 +17,12 @@ export function bookSpine(book) {
 export function updateShelfSelection(board, books, designs, { selection, preview }) {
   const highlighted = preview ? Array.from({ length: preview.count }, (_, index) => preview.from_index + index) : selection;
   const gaps = selection.length ? insertionGaps(books.length, selection[0], selection.length) : new Map();
-  const marker = preview && (preview.to_index < preview.from_index ? preview.to_index : preview.to_index + preview.count);
+  const marker = Number.isInteger(preview?.to_index)
+    ? (preview.to_index < preview.from_index ? preview.to_index : preview.to_index + preview.count) : null;
   const rail = board.querySelector('.gaps');
-  rail.setAttribute('aria-hidden', String(!gaps.size && !preview));
+  rail.setAttribute('aria-hidden', String(!gaps.size && marker === null));
   rail.innerHTML = Array.from({ length: books.length + 1 }, (_, gap) => {
-    if (preview && gap === marker) return '<span class="gap-marker indicated" aria-hidden="true"><i></i></span>';
+    if (marker !== null && gap === marker) return '<span class="gap-marker indicated" aria-hidden="true"><i></i></span>';
     if (!gaps.has(gap)) return '<span aria-hidden="true"></span>';
     const next = books[gap];
     const label = gap === 0 ? '左端に挿入' : gap === books.length ? '右端に挿入' : `${designs[next].code}の左に挿入`;
@@ -108,6 +109,7 @@ export function playHeader(puzzle, day, replay) {
         <div class="counter-steps" aria-hidden="true">${'<i></i>'.repeat(puzzle.min_moves)}</div>
       </div>`}
     </div>
+    ${firstMoveOnly ? `<div class="hint-meta"><div class="hint-progress" role="img" aria-label="ヒント ${replay.hintLevel} / 3">${[1, 2, 3].map(level => `<i class="${level <= replay.hintLevel ? 'shown' : ''}"></i>`).join('')}</div><span>ヒント ${replay.hintLevel} / 3</span></div><p class="hint-note">初期配置における最初の一手のヒントです。${replay.maxHintLevel > replay.hintLevel ? `（ヒント${replay.maxHintLevel}まで閲覧済み）` : ''}</p>` : ''}
     <div class="play-surface">
       <div id="board" class="board"></div>
     </div>
@@ -120,8 +122,8 @@ export function playHeader(puzzle, day, replay) {
       ${control('restart', replay ? '最初から' : 'やり直す', replay ? '最初から見る' : '初手からやり直す')}
     </div>`}
     ${day ? '<div id="daily-update" class="play-notice" aria-live="polite"></div>' : ''}
-    <div class="secondary-actions${!day && !replay ? ' puzzle-actions' : ''}" role="group" aria-label="補助操作">
-      ${replay ? auxiliaryButton('close-solution', 'プレイに戻る') : `
+    <div class="secondary-actions${firstMoveOnly ? ' hint-actions' : !day && !replay ? ' puzzle-actions' : ''}" role="group" aria-label="補助操作">
+      ${replay ? `${firstMoveOnly && replay.hintLevel < 3 ? '<button class="button primary" type="button" data-action="next-hint">もう少しヒントを見る</button>' : ''}${auxiliaryButton('close-solution', 'プレイに戻る')}` : `
         ${day ? '' : `<div class="secondary-actions-start">${auxiliaryButton('hint', 'ヒント')}
           ${auxiliaryButton('solution', '解答を見る')}</div>`}
         ${day && solutionAvailable ? `<div class="secondary-actions-start">${auxiliaryButton('solution', '解答を見る')}</div>` : ''}

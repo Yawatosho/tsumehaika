@@ -46,7 +46,8 @@ export function createStore(getStorage = () => globalThis.localStorage) {
 }
 
 export const attemptKey = (id, date) => date ? `daily/${date}/${id}` : id;
-export const isCleared = record => Boolean(record?.solved || record?.assisted);
+export const isCleared = record => Boolean(record?.solved || record?.hinted || record?.assisted);
+export const hintLevelOf = record => Number.isInteger(record?.hintLevel) ? Math.max(0, Math.min(3, record.hintLevel)) : 0;
 export const hasStartedAttempt = attempt => Array.isArray(attempt?.snapshot?.moves) && attempt.snapshot.moves.length > 0;
 
 function recordFor(data, id, date) {
@@ -71,9 +72,27 @@ export function recordViewed(data, id, date) {
   recordFor(data, id, date).viewed = true;
 }
 
+export function recordHint(data, id, level) {
+  if (!/^SP-[1-9]\d{3,}$/.test(id) || !Number.isInteger(level) || level < 1 || level > 3) return;
+  const record = recordFor(data, id);
+  record.hintLevel = Math.max(hintLevelOf(record), level);
+}
+
+export function recordStatus(record, attempt) {
+  if (record?.solved) return { key: 'solved', label: '自力正解', mark: '○' };
+  if (record?.hinted) return { key: 'hinted', label: 'ヒント使用正解', mark: '△' };
+  if (record?.assisted) return { key: 'assisted', label: '解答閲覧後に正解', mark: '○' };
+  if (record?.viewed) return { key: 'viewed', label: '解答閲覧済み', mark: '◇' };
+  if (hintLevelOf(record)) return { key: 'hint-seen', label: `ヒント${hintLevelOf(record)}まで閲覧済み`, mark: '？' };
+  if (hasStartedAttempt(attempt)) return { key: 'playing', label: attempt.complete ? '配架完了・指定手数超過' : 'プレイ途中', mark: '・' };
+  if (record?.best) return { key: 'playing', label: '配架完了・指定手数超過', mark: '・' };
+  if (Number(record?.attempts) > 0) return { key: 'playing', label: '挑戦済み・未正解', mark: '・' };
+  return { key: 'new', label: '未挑戦', mark: '' };
+}
+
 export function recordFinish(data, id, date, moves, limit) {
   const record = recordFor(data, id, date);
-  const result = moves > limit ? 'over' : record.viewed ? 'assisted' : 'solved';
+  const result = moves > limit ? 'over' : record.viewed ? 'assisted' : !date && hintLevelOf(record) ? 'hinted' : 'solved';
   record.best = Math.min(moves, record.best ?? Infinity);
   if (result !== 'over') record[result] = true;
   return result;

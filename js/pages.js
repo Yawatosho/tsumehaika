@@ -1,7 +1,8 @@
-import { dailyPuzzle, dailyStreaks, dateLabel, recentDailyPuzzles } from './daily.js?v=33';
+import { dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
-import { attemptKey, hasStartedAttempt, isCleared } from './storage.js?v=14';
-import { bookSpine, progress } from './ui.js?v=36';
+import { isCleared, recordStatus } from './storage.js?v=16';
+import { bookSpine, progress } from './ui.js?v=37';
+import { dailyCalendar } from './calendar-ui.js?v=1';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
 const crumb = (url, label, current) =>
@@ -14,8 +15,6 @@ export function catalogPage(catalog, data, moves, difficulty, unanswered = false
       key, label, puzzles: chapter.filter(puzzle => puzzle.relative_difficulty === key),
     })).filter(level => level.puzzles.length);
     const active = levels.find(level => level.key === difficulty) ?? levels[0];
-    const playing = new Set(Object.values(data.attempts)
-      .filter(attempt => !attempt.date && !attempt.complete && hasStartedAttempt(attempt)).map(attempt => attempt.id));
     const problems = active.puzzles.filter(puzzle => !unanswered || !isCleared(data.records[puzzle.id]));
     return `<div class="page contents-page">
       ${crumb('#/catalog', '問題集', chapterName(moves))}
@@ -27,15 +26,12 @@ export function catalogPage(catalog, data, moves, difficulty, unanswered = false
       <ul class="puzzle-grid" aria-label="${moveTitle(moves)} ${active.label}">
       ${problems.map(puzzle => {
         const record = data.records[puzzle.id];
-        const status = record?.solved ? ['solved', '○', '自力正解']
-          : record?.assisted ? ['assisted', '○', '解答閲覧後に正解']
-          : record?.viewed ? ['viewed', '◇', '解答閲覧済み']
-          : playing.has(puzzle.id) ? ['playing', '・', 'プレイ途中'] : ['new', '', '未解答'];
-        return `<li><a class="puzzle-cell ${status[0]}" href="play/${puzzle.id}/" aria-label="第${numberOf(puzzle)}問 ${status[2]}">
-          ${numberOf(puzzle)}<span aria-hidden="true">${status[1]}</span></a></li>`;
+        const status = recordStatus(record, data.attempts[puzzle.id]);
+        return `<li><a class="puzzle-cell ${status.key}" href="play/${puzzle.id}/" aria-label="第${numberOf(puzzle)}問 ${status.key === 'new' ? '未解答' : status.label}">
+          ${numberOf(puzzle)}<span aria-hidden="true">${status.mark}</span></a></li>`;
       }).join('')}
       </ul>
-      ${problems.length ? '<p class="legend">○ クリア　 ◇ 解答閲覧　 ・ プレイ途中</p>' : '<p class="empty">表示できる問題がありません。</p>'}
+      ${problems.length ? '<p class="legend">○ 正解　△ ヒント使用正解<br>？ ヒント閲覧　◇ 解答閲覧　・ プレイ途中</p>' : '<p class="empty">表示できる問題がありません。</p>'}
     </div>`;
   }
 
@@ -62,12 +58,13 @@ function normalRecords(catalog, data) {
   const cleared = clearedCount(data, catalog.puzzles);
   const solved = catalog.puzzles.filter(puzzle => data.records[puzzle.id]?.solved).length;
   const viewed = catalog.puzzles.filter(puzzle => data.records[puzzle.id]?.viewed).length;
-  const assisted = catalog.puzzles.filter(puzzle => data.records[puzzle.id]?.assisted).length;
+  const hinted = catalog.puzzles.filter(puzzle => recordStatus(data.records[puzzle.id]).key === 'hinted').length;
+  const assisted = catalog.puzzles.filter(puzzle => recordStatus(data.records[puzzle.id]).key === 'assisted').length;
   return `
     <section class="total-record" aria-label="通常問題集の進捗">
       <div><h2>通常問題集</h2><strong>${cleared}<small> / ${catalog.puzzles.length}問クリア</small></strong></div>
       ${progress(cleared, catalog.puzzles.length)}
-      <p>自力正解 ${solved}問　／　解答閲覧 ${viewed}問　／　閲覧後に正解 ${assisted}問</p>
+      <p>自力正解 ${solved}問　／　ヒント使用正解 ${hinted}問<br>解答閲覧後に正解 ${assisted}問　／　解答閲覧 ${viewed}問</p>
     </section>
     <div class="record-columns">
       <section><h2>手数別</h2><ul class="record-list">${[...catalog.chapters].map(([moves, puzzles]) => recordRow(moveTitle(moves), puzzles, data)).join('')}</ul></section>
@@ -76,35 +73,7 @@ function normalRecords(catalog, data) {
     </div>`;
 }
 
-function dailyRecords(data, schedule, today) {
-  const dates = Object.keys(data.daily).sort().reverse().flatMap(date => {
-    const day = dailyPuzzle(date, schedule);
-    const record = data.daily[date];
-    if (date > today || day?.puzzle.id !== record.id) return [];
-    const attempt = data.attempts[attemptKey(record.id, date)];
-    return record.best || isCleared(record) || record.viewed || hasStartedAttempt(attempt) ? [{ ...day, record }] : [];
-  });
-  const streaks = dailyStreaks(dates.filter(day => isCleared(day.record)).map(day => day.date), today);
-  return `<section class="daily-record" aria-label="今日の一問">
-      <dl class="daily-stats">
-        <div><dt>累計クリア</dt><dd><b>${streaks.total}</b>日</dd></div>
-        <div><dt>連続クリア</dt><dd><b>${streaks.current}</b>日</dd></div>
-        <div><dt>最長連続</dt><dd><b>${streaks.longest}</b>日</dd></div>
-      </dl>
-      ${dates.length ? `<ul class="daily-list">${dates.map(({ date, puzzle, record }) => {
-        const status = record.solved ? '自力正解' : record.assisted ? '解答閲覧後に正解'
-          : record.viewed ? '解答閲覧済み' : record.best ? '配架完了' : 'プレイ途中';
-        const best = record.best ? ` ／ 最少${record.best}手` : '';
-        return `<li><a href="daily/${date}/">
-          <span class="daily-list-info"><time datetime="${date}">${dateLabel(date)}</time>
-            <small>${moveTitle(puzzle.min_moves)}${best}</small></span>
-          <span class="daily-list-status${isCleared(record) ? ' cleared' : ''}">${status}${record.solved && record.viewed ? '<small>解答閲覧済み</small>' : ''}</span>
-        </a></li>`;
-      }).join('')}</ul>` : '<p class="empty">今日の一問に挑戦すると、日付ごとの記録がここに並びます。</p>'}
-    </section>`;
-}
-
-export function recordsPage(catalog, data, schedule, today, view) {
+export function recordsPage(catalog, data, schedule, today, view, calendarView = {}) {
   const daily = view !== 'normal';
   return `<div class="page contents-page">
     ${crumb('#/', 'トップ', '解答記録')}
@@ -113,7 +82,7 @@ export function recordsPage(catalog, data, schedule, today, view) {
       <a class="button" href="#/records/daily"${daily ? ' aria-current="page"' : ''}>今日の一問</a>
       <a class="button" href="#/records/normal"${daily ? '' : ' aria-current="page"'}>通常問題集</a>
     </nav>
-    ${daily ? dailyRecords(data, schedule, today) : normalRecords(catalog, data)}
+    ${daily ? dailyCalendar(data, schedule, today, calendarView) : normalRecords(catalog, data)}
   </div>`;
 }
 

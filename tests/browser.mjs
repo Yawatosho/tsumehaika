@@ -11,6 +11,8 @@ import { GOAL } from '../js/game.js';
 import { VICTORY_MOTION } from '../js/motion.js';
 import { finishDelay } from '../js/sound-design.js';
 import { verifySound } from './sound-browser.mjs';
+import { verifyHintsCalendar } from './hints-calendar-browser.mjs';
+import { SITE_URL } from '../js/ogp.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -38,7 +40,7 @@ const server = createServer(async (req, res) => {
 let browser;
 try {
   await new Promise((ready, reject) => server.once('error', reject).listen(0, '127.0.0.1', ready));
-  const base = `http://127.0.0.1:${server.address().port}${prefix}`;
+  const base = process.argv.includes('--live-features') ? SITE_URL : `http://127.0.0.1:${server.address().port}${prefix}`;
   await mkdir(screenshots, { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const bank = JSON.parse(await readFile(join(root, 'data/shelf_puzzles.json'))).puzzles;
@@ -97,6 +99,9 @@ try {
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 760]);
   }
 
+  if (process.argv.includes('--features-only') || process.argv.includes('--live-features')) {
+    await verifyHintsCalendar({ browser, base, screenshots, normal: bank, schedule });
+  } else {
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
     const page = await createPage({ width, height }, { hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     await navigate(page, '#/', 'ツメハイカ');
@@ -138,7 +143,6 @@ try {
         return icon.width === 16 && icon.right < label.left && label.right <= bounds.right;
       })));
       await auxiliary.getByRole('button', { name: 'ヒント', exact: true }).tap();
-      await page.getByRole('dialog').getByRole('button', { name: 'ヒントを表示' }).tap();
       await page.getByRole('heading', { name: '初手のヒント' }).waitFor();
       await capture(page, 'hint-320');
       await page.getByRole('button', { name: 'プレイに戻る' }).tap();
@@ -305,25 +309,33 @@ try {
   const beforeHintSave = await desktop.evaluate(() => localStorage.getItem('tsume-haika:v2'));
   const hint = desktop.getByRole('button', { name: 'ヒント', exact: true });
   await hint.click();
-  const confirmation = desktop.getByRole('dialog', { name: '初手のヒントを表示しますか？' });
-  await confirmation.getByRole('button', { name: '戻る' }).click();
+  await desktop.getByRole('button', { name: 'プレイに戻る' }).click();
   assert.deepEqual(await layout(desktop), beforeHint);
   await hint.click();
-  await confirmation.getByRole('button', { name: 'ヒントを表示' }).click();
   await desktop.getByRole('heading', { name: '初手のヒント' }).waitFor();
   assert.deepEqual((await layout(desktop)).ids, normal.books);
   assert.equal(await desktop.locator('.book:disabled').count(), 10);
   const firstStep = normal.solution[0];
+  assert.equal(await desktop.locator('.book.selected').count(), 0);
+  assert.equal(await desktop.locator('.gaps .indicated').count(), 0);
+  assert.match(await desktop.locator('#board-prompt').innerText(), /最初の一手では/);
+  await desktop.getByRole('button', { name: 'もう少しヒントを見る' }).click();
+  assert.equal(await desktop.locator('.gaps .indicated').count(), 0);
+  await desktop.getByRole('button', { name: 'もう少しヒントを見る' }).click();
   assert.deepEqual(await desktop.locator('.book.selected').evaluateAll(nodes => nodes.map(node => Number(node.dataset.bookId))), firstStep.moved);
   const firstGap = firstStep.to_index < firstStep.from_index ? firstStep.to_index : firstStep.to_index + firstStep.count;
   assert.equal(await desktop.locator('.gaps .indicated').evaluate(marker => [...marker.parentElement.children].indexOf(marker)), firstGap);
-  assert.match(await desktop.locator('#board-prompt').innerText(), /^第1手/);
+  assert.match(await desktop.locator('#board-prompt').innerText(), /に移動します。$/);
   assert.equal(await desktop.getByRole('button', { name: '一手進める' }).count(), 0);
   await desktop.getByRole('button', { name: 'プレイに戻る' }).click();
   assert.deepEqual(await layout(desktop), beforeHint);
   assert.equal(await counter(desktop), 1);
   assert.equal(await desktop.locator('.book[aria-pressed="true"]').count(), 1);
-  assert.equal(await desktop.evaluate(() => localStorage.getItem('tsume-haika:v2')), beforeHintSave);
+  const afterHintSave = await desktop.evaluate(() => JSON.parse(localStorage.getItem('tsume-haika:v2')));
+  assert.deepEqual(afterHintSave.attempts, JSON.parse(beforeHintSave).attempts);
+  assert.deepEqual(afterHintSave.settings, JSON.parse(beforeHintSave).settings);
+  assert.equal(afterHintSave.records[normal.id].hintLevel, 3);
+  assert.equal(afterHintSave.records[normal.id].viewed, undefined);
   assert.ok(await hint.evaluate(button => document.activeElement === button));
   await action(desktop, 'back').click();
   assert.equal(await counter(desktop), 0);
@@ -459,7 +471,7 @@ try {
   await navigate(desktop, '#/catalog/2/easy', '二手詰め');
   assert.equal(await desktop.locator('.puzzle-cell').count(), 30);
   assert.match(await desktop.locator('.level-nav [aria-current]').innerText(), /初級.*1 \/ 30/s);
-  assert.match(await desktop.locator('[href="play/SP-1001/"]').getAttribute('aria-label'), /自力正解/);
+  assert.match(await desktop.locator('[href="play/SP-1001/"]').getAttribute('aria-label'), /ヒント使用正解/);
   await capture(desktop, 'puzzles-1440');
   await desktop.getByLabel('未解答のみ').check();
   assert.equal(await desktop.locator('[href="play/SP-1001/"]').count(), 0);
@@ -598,13 +610,15 @@ try {
   await page.getByLabel('メニュー', { exact: true }).click();
   await page.getByRole('navigation').getByRole('link', { name: '解答記録', exact: true }).click();
   await page.getByRole('heading', { name: '解答記録', exact: true }).waitFor();
-  const record = page.locator('.daily-list a');
-  assert.equal(await record.getAttribute('href'), `daily/${config.startDate}/`);
-  assert.equal(await record.locator('time').innerText(), dateLabel(config.startDate));
-  assert.match(await record.locator('.daily-list-info').innerText(), /三手詰め ／ 最少3手/);
-  assert.equal(await record.locator('.daily-list-status').innerText(), '自力正解');
+  await page.locator(`[data-calendar-date="${config.startDate}"]`).click();
+  const record = page.locator('#calendar-detail');
+  assert.equal(await record.getByRole('link', { name: 'もう一度挑戦する' }).getAttribute('href'), `daily/${config.startDate}/#/daily/${config.startDate}/retry`);
+  assert.equal(await record.locator('time').getAttribute('datetime'), config.startDate);
+  assert.match(await record.innerText(), /三手詰め/);
+  assert.match(await record.innerText(), /最少解答手数\s*3手/);
+  assert.equal(await record.getByText('自力正解', { exact: true }).count(), 1);
   assert.doesNotMatch(await record.innerText(), /No\.\d+/);
-  assert.deepEqual(await page.locator('.daily-stats dd b').allTextContents(), ['1', '1', '1']);
+  assert.deepEqual(await page.locator('.all-time-stats dd b').allTextContents(), ['1', '1', '1']);
   await capture(page, 'records-390');
   await page.locator('.records-nav').getByRole('link', { name: '通常問題集' }).click();
   await page.locator('.total-record').waitFor();
@@ -620,7 +634,7 @@ try {
   assert.equal(await page.getByLabel('アニメーション').isChecked(), false);
   await navigate(page, '#/records', '解答記録');
   assert.equal(await page.locator('.daily-list').count(), 0);
-  assert.deepEqual(await page.locator('.daily-stats dd b').allTextContents(), ['0', '0', '0']);
+  assert.deepEqual(await page.locator('.all-time-stats dd b').allTextContents(), ['0', '0', '0']);
 
   const denied = await createPage({ width: 375, height: 667 }, {});
   await denied.addInitScript(() => Object.defineProperty(window, 'localStorage', {
@@ -718,10 +732,12 @@ try {
   assert.equal(await archive.getByRole('dialog').count(), 0);
   assert.equal(await archive.getByRole('button', { name: '解答を見る', exact: true }).count(), 0);
   assert.deepEqual((await layout(archive)).ids, dailyBank[8].books);
+  await verifyHintsCalendar({ browser, base, screenshots, normal: bank, schedule });
   await verifySound(browser, base, screenshots, normal, errors);
   assert.deepEqual(errors, []);
   console.log(`Chrome ${browser.version()}: mobile 320/375/390/430, desktop 1440, saves, replay, keyboard, daily, and relative URL checks passed.`);
   console.log(`Screenshots: ${screenshots}`);
+  }
 } finally {
   await browser?.close();
   server.close();

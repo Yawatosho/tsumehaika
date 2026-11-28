@@ -2,9 +2,9 @@ import { booksFor } from './books.js?v=5';
 import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoMidnight, shareText, tokyoDate } from './daily.js?v=33';
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
-import { attemptKey, createStore, hasStartedAttempt, openAttempt, recordFinish, recordViewed } from './storage.js?v=15';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=36';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=36';
+import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=16';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=37';
+import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=37';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
@@ -13,6 +13,9 @@ import { trackPageView } from './analytics.js?v=31';
 import { APP_BASE, readRoute, routeURL } from './routes.js?v=1';
 import { puzzleMetadata, updateMetadata } from './ogp.js?v=1';
 import { xIntentURL } from './sharing.js?v=1';
+import { hintPresentation } from './hints.js?v=1';
+import { dailyEntry, validMonth } from './calendar.js?v=1';
+import { dailyCalendarDetail } from './calendar-ui.js?v=1';
 
 // Keep relative assets and hash links rooted at the app on every static entry page.
 document.querySelector('base').href = APP_BASE.href;
@@ -35,6 +38,7 @@ let catalog;
 let schedule;
 let session;
 let routedLocation;
+let calendarView = {};
 const motionEnabled = () => !reduced.matches && store.data.settings.animation;
 
 async function readJSON(name) {
@@ -70,6 +74,7 @@ function resumeFor(data, today) {
 }
 
 function route() {
+  const wasCalendar = Boolean(document.querySelector('.calendar-panel'));
   if (session) settleBoardMotion(session);
   session = null;
   gameMenu.open = false;
@@ -90,6 +95,7 @@ function route() {
     const day = date <= today ? dailyPuzzle(date, schedule) : null;
     if (day) {
       openPlay(day.puzzle, day);
+      if (level === 'retry') { restartPlay(session); mountPlay(); }
       if (level === 'solution' && date < today) void viewSolution(session, false);
     }
     else main.innerHTML = dailyUnavailablePage(isCalendarDate(date) ? date : null, schedule);
@@ -100,7 +106,8 @@ function route() {
   } else if (page === 'help') {
     main.innerHTML = helpPage(catalog, data);
   } else if (page === 'records') {
-    main.innerHTML = recordsPage(catalog, data, schedule, today, key);
+    if (!wasCalendar || key === 'normal') calendarView = {};
+    main.innerHTML = recordsPage(catalog, data, schedule, today, key, calendarView);
   } else if (page === 'settings') {
     main.innerHTML = settingsPage(store);
   } else {
@@ -164,6 +171,7 @@ function resultHTML(active) {
   if (!game.complete) return '';
   const over = game.cursor > puzzle.min_moves;
   const assisted = attempt.result === 'assisted';
+  const hinted = attempt.result === 'hinted';
   const next = !over && !day ? upcomingPuzzle(puzzle) : null;
   const countDetail = over ? `指定${puzzle.min_moves}手` : game.cursor === puzzle.min_moves ? '最短' : '';
   const intent = day ? xIntentURL(dailyShare(active)) : '';
@@ -171,7 +179,7 @@ function resultHTML(active) {
     <div class="result-summary">
       <div>
         <h2 id="result-title">${over ? '配架完了' : '<span class="result-check" aria-hidden="true"></span>正解'}</h2>
-        ${assisted ? '<p class="result-note">解答閲覧後</p>' : ''}
+        ${assisted ? '<p class="result-note">解答閲覧後</p>' : hinted ? '<p class="result-note">ヒント使用正解</p>' : ''}
       </div>
       <p class="result-count"><span class="result-moves"><b>${game.cursor}</b>手</span>${countDetail ? `<span class="result-note">${countDetail}</span>` : ''}</p>
     </div>
@@ -230,7 +238,8 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
   const cursor = replay?.cursor ?? game.cursor;
   const books = replay ? replay.states[cursor] : game.books;
   const step = replay ? puzzle.solution[cursor] : null;
-  const preview = step ? { from_index: step.from_index, count: step.count, to_index: step.to_index } : null;
+  const hint = replay?.firstMoveOnly ? hintPresentation(puzzle, designs, replay.hintLevel) : null;
+  const preview = hint ? hint.preview : step ? { from_index: step.from_index, count: step.count, to_index: step.to_index } : null;
   const board = document.querySelector('#board');
   const completed = !replay && game.complete;
   board.classList.toggle('animate-selection', keepShelf);
@@ -245,7 +254,7 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
   prompt.hidden = completed;
   let message = '移動する本を選択';
   if (replay) {
-    message = step
+    message = hint ? hint.text : step
       ? `第${cursor + 1}手　${moveDescription(books, [step.from_index, step.count, step.to_index], designs)}`
       : '解答手順の再生が完了しました。';
   } else if (selection.length === 2) message = '2冊を選択中。棚下の三角で挿入';
@@ -419,9 +428,7 @@ function insert(active, to, keyboard = false) {
 
 async function viewSolution(active, firstMoveOnly) {
   if (active.day && (firstMoveOnly || active.day.date >= tokyoDate())) return;
-  const confirmed = firstMoveOnly
-    ? await confirm('初手のヒントを表示しますか？', '初期配置で、最初に動かす本と挿入先を表示します。', 'ヒントを表示')
-    : await confirm('解答手順を表示しますか？', '解答を閲覧したことが記録されます。', '解答を見る');
+  const confirmed = firstMoveOnly || await confirm('解答手順を表示しますか？', '解答を閲覧したことが記録されます。', '解答を見る');
   if (!confirmed || session !== active) return;
   settleBoardMotion(active);
   const states = firstMoveOnly ? [active.puzzle.books] : solutionStates(active.puzzle);
@@ -429,8 +436,12 @@ async function viewSolution(active, firstMoveOnly) {
     recordViewed(store.data, active.puzzle.id, active.day?.date);
     store.save();
     active.selection = [];
+  } else {
+    recordHint(store.data, active.puzzle.id, 1);
+    store.save();
   }
-  active.replay = { cursor: 0, states, firstMoveOnly };
+  active.replay = { cursor: 0, states, firstMoveOnly,
+    hintLevel: firstMoveOnly ? 1 : 0, maxHintLevel: hintLevelOf(store.data.records[active.puzzle.id]) };
   mountPlay();
   focusHeading();
 }
@@ -510,6 +521,27 @@ main.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
   const { action, index, gap } = button.dataset;
+  if (button.dataset.calendarMonth && validMonth(button.dataset.calendarMonth)) {
+    calendarView = { month: button.dataset.calendarMonth, date: null };
+    const direction = button.dataset.calendarDirection;
+    const scroll = window.scrollY;
+    main.innerHTML = recordsPage(catalog, store.data, schedule, tokyoDate(), 'daily', calendarView);
+    main.querySelector(`[data-calendar-direction="${direction}"]`)?.focus({ preventScroll: true });
+    window.scrollTo(0, scroll);
+    return;
+  }
+  if (button.dataset.calendarDate) {
+    const today = tokyoDate();
+    const entry = dailyEntry(store.data, schedule, today, button.dataset.calendarDate);
+    if (!entry.available || !main.querySelector('.calendar-panel')) return;
+    calendarView.date = entry.date;
+    main.querySelectorAll('[data-calendar-date]').forEach(node => node.setAttribute('aria-pressed', String(node === button)));
+    const detail = main.querySelector('#calendar-detail');
+    detail.classList.add('has-selection');
+    detail.innerHTML = dailyCalendarDetail({ ...entry, today });
+    if (motionEnabled()) detail.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+    return;
+  }
   if (action === 'clear') {
     if (await confirm('解答記録を初期化しますか？', '保存されているすべての解答記録と、途中の挑戦を削除します。', '初期化する')) {
       store.clearRecords();
@@ -524,6 +556,15 @@ main.addEventListener('click', async event => {
   if (gap !== undefined) return insert(active, Number(gap), event.detail === 0);
 
   const { replay, game, puzzle } = active;
+  if (action === 'next-hint' && replay?.firstMoveOnly && replay.hintLevel < 3) {
+    replay.hintLevel++;
+    recordHint(store.data, puzzle.id, replay.hintLevel);
+    replay.maxHintLevel = hintLevelOf(store.data.records[puzzle.id]);
+    store.save();
+    mountPlay();
+    main.querySelector(replay.hintLevel < 3 ? '[data-action="next-hint"]' : '[data-action="close-solution"]')?.focus({ preventScroll: true });
+    return;
+  }
   if ((action === 'solution' || action === 'hint') && !replay) return viewSolution(active, action === 'hint');
   if (action === 'share') return share(active);
   if (action === 'save-image' && !replay) {
