@@ -48,6 +48,11 @@ export async function verifyHintsCalendar({ browser, base, screenshots, normal, 
     return page;
   }
   const saveOf = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  const confirmHint = async page => {
+    await page.getByRole('button', { name: 'ヒント', exact: true }).click();
+    await page.getByRole('dialog', { name: '初手のヒントを表示しますか？', exact: true }).getByRole('button', { name: 'ヒントを見る', exact: true }).click();
+    await page.getByRole('heading', { name: '初手のヒント', exact: true }).waitFor();
+  };
   const fit = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   const capture = async (page, name) => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -80,6 +85,19 @@ export async function verifyHintsCalendar({ browser, base, screenshots, normal, 
       const before = await boardState(page);
       const saved = await saveOf(page);
       await page.getByRole('button', { name: 'ヒント', exact: true }).click();
+      const confirmation = page.getByRole('dialog', { name: '初手のヒントを表示しますか？', exact: true });
+      await confirmation.waitFor();
+      assert.equal(await page.locator('.hint-progress').count(), 0);
+      assert.deepEqual(await saveOf(page), saved);
+      if (width === 320) await capture(page, 'hint-confirmation-320');
+      await confirmation.getByRole('button', { name: '戻る', exact: true }).click();
+      assert.deepEqual(await boardState(page), before);
+      assert.deepEqual(await saveOf(page), saved);
+      await page.getByRole('button', { name: 'ヒント', exact: true }).click();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.deepEqual(await saveOf(page), saved);
+      await confirmHint(page);
       const first = puzzle.solution[0];
       const designs = booksFor(puzzle);
       for (const level of [1, 2, 3]) {
@@ -108,7 +126,7 @@ export async function verifyHintsCalendar({ browser, base, screenshots, normal, 
       assert.deepEqual((await saveOf(page)).settings, saved.settings);
       assert.equal((await saveOf(page)).records[puzzle.id].hintLevel, 3);
       await page.reload();
-      await page.getByRole('button', { name: 'ヒント', exact: true }).click();
+      await confirmHint(page);
       assert.match(await page.locator('.hint-note').innerText(), /ヒント3まで閲覧済み/);
       assert.equal(await page.locator('.book.selected').count(), 0);
       await page.getByRole('button', { name: 'プレイに戻る' }).click();
@@ -171,7 +189,7 @@ export async function verifyHintsCalendar({ browser, base, screenshots, normal, 
     const page = await newPage(390);
     const legacy = normal.at(-1);
     await page.goto(base + `play/${legacy.id}/`);
-    await page.getByRole('button', { name: 'ヒント', exact: true }).click();
+    await confirmHint(page);
     await page.getByRole('button', { name: 'プレイに戻る', exact: true }).click();
     await page.getByRole('button', { name: '解答を見る', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: '解答を見る', exact: true }).click();

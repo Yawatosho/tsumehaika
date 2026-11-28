@@ -428,7 +428,9 @@ function insert(active, to, keyboard = false) {
 
 async function viewSolution(active, firstMoveOnly) {
   if (active.day && (firstMoveOnly || active.day.date >= tokyoDate())) return;
-  const confirmed = firstMoveOnly || await confirm('解答手順を表示しますか？', '解答を閲覧したことが記録されます。', '解答を見る');
+  const confirmed = firstMoveOnly
+    ? await confirm('初手のヒントを表示しますか？', '初期配置の最初の一手を、3段階で確認できます。表示すると、ヒント閲覧済みとして記録されます。', 'ヒントを見る')
+    : await confirm('解答手順を表示しますか？', '解答を閲覧したことが記録されます。', '解答を見る');
   if (!confirmed || session !== active) return;
   settleBoardMotion(active);
   const states = firstMoveOnly ? [active.puzzle.books] : solutionStates(active.puzzle);

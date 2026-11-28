@@ -143,6 +143,7 @@ try {
         return icon.width === 16 && icon.right < label.left && label.right <= bounds.right;
       })));
       await auxiliary.getByRole('button', { name: 'ヒント', exact: true }).tap();
+      await page.getByRole('dialog').getByRole('button', { name: 'ヒントを見る', exact: true }).tap();
       await page.getByRole('heading', { name: '初手のヒント' }).waitFor();
       await capture(page, 'hint-320');
       await page.getByRole('button', { name: 'プレイに戻る' }).tap();
@@ -309,9 +310,11 @@ try {
   const beforeHintSave = await desktop.evaluate(() => localStorage.getItem('tsume-haika:v2'));
   const hint = desktop.getByRole('button', { name: 'ヒント', exact: true });
   await hint.click();
-  await desktop.getByRole('button', { name: 'プレイに戻る' }).click();
+  await desktop.getByRole('dialog').getByRole('button', { name: '戻る', exact: true }).click();
   assert.deepEqual(await layout(desktop), beforeHint);
+  assert.equal(await desktop.evaluate(() => localStorage.getItem('tsume-haika:v2')), beforeHintSave);
   await hint.click();
+  await desktop.getByRole('dialog').getByRole('button', { name: 'ヒントを見る', exact: true }).click();
   await desktop.getByRole('heading', { name: '初手のヒント' }).waitFor();
   assert.deepEqual((await layout(desktop)).ids, normal.books);
   assert.equal(await desktop.locator('.book:disabled').count(), 10);
