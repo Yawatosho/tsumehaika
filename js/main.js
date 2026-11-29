@@ -3,8 +3,8 @@ import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoM
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=16';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=37';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=37';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=38';
+import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=38';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=28';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';

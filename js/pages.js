@@ -1,7 +1,7 @@
 import { dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 import { isCleared, recordStatus } from './storage.js?v=16';
-import { bookSpine, progress } from './ui.js?v=37';
+import { bookSpine, progress } from './ui.js?v=38';
 import { dailyCalendar } from './calendar-ui.js?v=1';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
@@ -144,6 +144,10 @@ export function helpPage(catalog, data) {
       <h2>抜き取りと差し込みで一手</h2>
       <p>指定手数以内に10冊すべてが昇順になれば正解です。手数を使い切ったら「戻す」か「やり直す」で再開できます。</p>
     </section>
+    <aside class="analytics-note" aria-label="アクセス解析について">
+      <h2>アクセス解析について</h2>
+      <p>本ゲームでは、利用状況の把握と改善のためにGoogle Analyticsを使用しています。</p>
+    </aside>
   </div>`;
 }
 

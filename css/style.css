@@ -249,6 +249,8 @@ ul, ol { padding: 0; }
 .daily-menu-title strong { grid-area: auto; font-size: clamp(1.14rem, 3.8vw, 1.36rem); }
 .menu-row.daily-entry .menu-detail { color: var(--color-surface); }
 .menu-row.resume-entry { min-height: 48px; }
+.cover-credit { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 7px; margin-top: 28px; color: var(--color-muted); font-size: .73rem; line-height: 1.6; text-align: center; }
+.cover-credit a { display: inline-block; padding-block: 6px; }
 
 .breadcrumb {
   display: flex;
@@ -729,6 +731,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
 .daily-archive small { display: block; color: var(--color-muted); font-size: .8rem; }
 .archive-actions { display: flex; gap: 6px; }
 .help-start { margin-bottom: var(--space-lg); }
+.analytics-note { color: var(--color-muted); font-size: .84rem; }
+.analytics-note h2 { margin-bottom: 8px; font-size: .9rem; }
 .help-section { margin-bottom: var(--space-lg); padding-bottom: var(--space-md); border-bottom: 1px solid var(--color-shelf); }
 .help-section p { margin-bottom: 10px; }
 .label-example { display: flex; align-items: center; gap: 13px; }

@@ -170,5 +170,6 @@ export function cover({ day, today, startDate }, resume) {
       <a class="menu-row" href="#/records"><strong>解答記録</strong><i aria-hidden="true"></i></a>
       <a class="menu-row" href="#/settings"><strong>設定</strong><i aria-hidden="true"></i></a>
     </section>
+    <footer class="cover-credit"><span>作成：やわらか図書館学</span><a href="https://yawatosho.github.io/" target="_blank" rel="noopener noreferrer">YAWATOSHO GAMES</a></footer>
   </div>`;
 }
