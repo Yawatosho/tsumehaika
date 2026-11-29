@@ -1,7 +1,7 @@
 import { dateLabel } from './daily.js?v=23';
 import { DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 
-export function savePuzzleImage({ puzzle, day, game, designs }) {
+export function savePuzzleImage({ puzzle, day, game, designs, supportMode = false }) {
   const width = 600;
   const height = 380;
   const canvas = document.createElement('canvas');
@@ -50,7 +50,7 @@ export function savePuzzleImage({ puzzle, day, game, designs }) {
 
   rectangle(24, 137, 552, 219, 16, surface);
   write('上段の数字を小さい順に', 42, 153, 19, 700);
-  write('1手で1冊または隣り合う2冊を移動。', 42, 180, 13, 500, muted);
+  write(`1手で1冊または隣り合う2冊を移動。${supportMode ? '（サポート表示）' : ''}`, 42, 180, 13, 500, muted);
 
   const baseline = 332;
   ctx.textAlign = 'center';
@@ -69,7 +69,7 @@ export function savePuzzleImage({ puzzle, day, game, designs }) {
 
   const download = document.createElement('a');
   download.href = canvas.toDataURL('image/png');
-  download.download = `tsume-haika-${day?.date ?? puzzle.id}-${game.cursor}.png`;
+  download.download = `tsume-haika-${day?.date ?? puzzle.id}-${game.cursor}${supportMode ? '-support' : ''}.png`;
   download.hidden = true;
   document.body.append(download);
   download.click();

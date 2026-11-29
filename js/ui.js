@@ -60,6 +60,20 @@ export function updateShelfOrder(board, books, interactive) {
   });
 }
 
+export function updateShelfAppearance(board, books, designs, support) {
+  board.classList.toggle('support-mode', Boolean(support));
+  for (const id of books) {
+    const node = board.querySelector(`[data-book-id="${id}"]`);
+    const book = designs[id];
+    node.querySelector('.book-label b').textContent = book.code;
+    node.querySelector('.spine').style.setProperty('--book-color', `var(--color-${book.color})`);
+    node.dataset.supportLinked = support ? String(support.linkedBooks.has(id)) : '';
+    node.setAttribute('aria-label', support
+      ? `本 ${book.code} ${support.linkedBooks.has(id) ? '正しいつながりあり' : '正しいつながりなし'}`
+      : `請求記号 ${book.code} ${book.letter}`);
+  }
+}
+
 export function moveDescription(before, [from, count, to], designs) {
   const moved = before.slice(from, from + count).map(id => designs[id].code);
   const remaining = before.filter((_, index) => index < from || index >= from + count);
@@ -92,7 +106,7 @@ function auxiliaryButton(action, label) {
   return `<button class="button" type="button" data-action="${action}">${actionIcon(action, 16)}<span>${label}</span></button>`;
 }
 
-export function playHeader(puzzle, day, replay) {
+export function playHeader(puzzle, day, replay, supportMode = false) {
   const firstMoveOnly = replay?.firstMoveOnly;
   const solutionAvailable = !day || day.date < tokyoDate();
   const level = [replay && moveTitle(puzzle.min_moves), !day && DIFFICULTIES[puzzle.relative_difficulty]].filter(Boolean).join(' ／ ');
@@ -122,6 +136,7 @@ export function playHeader(puzzle, day, replay) {
       ${control('restart', replay ? '最初から' : 'やり直す', replay ? '最初から見る' : '初手からやり直す')}
     </div>`}
     ${day ? '<div id="daily-update" class="play-notice" aria-live="polite"></div>' : ''}
+    ${replay ? '' : `<div class="support-controls"><label class="support-toggle"><input type="checkbox" id="support-mode" aria-describedby="support-note"${supportMode ? ' checked' : ''}><span>サポートモード</span></label><span id="support-count" class="support-count" aria-live="polite"${supportMode ? '' : ' hidden'}></span></div><p id="support-note" class="support-note"${supportMode ? '' : ' hidden'}>1→2のような連番と、左端の1・右端の10が正しいつながりです。</p>`}
     <div class="secondary-actions${firstMoveOnly ? ' hint-actions' : !day && !replay ? ' puzzle-actions' : ''}" role="group" aria-label="補助操作">
       ${replay ? `${firstMoveOnly && replay.hintLevel < 3 ? '<button class="button primary" type="button" data-action="next-hint">もう少しヒントを見る</button>' : ''}${auxiliaryButton('close-solution', 'プレイに戻る')}` : `
         ${day ? '' : `<div class="secondary-actions-start">${auxiliaryButton('hint', 'ヒント')}

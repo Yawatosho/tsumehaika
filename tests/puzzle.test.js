@@ -199,7 +199,7 @@ test('old saves retain settings without migrating either puzzle bank or pending 
   const values = new Map([['tsume-haika:v1', legacy]]);
   const storage = () => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) });
   const store = createStore(storage);
-  assert.deepEqual(store.data.settings, { animation: false, unansweredOnly: false, sound: SOUND_DEFAULTS });
+  assert.deepEqual(store.data.settings, { animation: false, unansweredOnly: false, supportMode: false, sound: SOUND_DEFAULTS });
   assert.deepEqual(store.data.records, {});
   assert.deepEqual(store.data.daily, {});
   assert.deepEqual(store.data.attempts, {});

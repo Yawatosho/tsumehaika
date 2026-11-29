@@ -5,7 +5,7 @@ const LEGACY_KEY = 'tsume-haika:v1';
 
 function emptySave() {
   return {
-    version: 2, settings: { animation: true, unansweredOnly: false, sound: { ...SOUND_DEFAULTS } },
+    version: 2, settings: { animation: true, unansweredOnly: false, supportMode: false, sound: { ...SOUND_DEFAULTS } },
     records: {}, daily: {}, attempts: {}, lastPlayed: null,
   };
 }
@@ -26,6 +26,7 @@ export function createStore(getStorage = () => globalThis.localStorage) {
     available = false;
   }
   data.settings.sound = soundSettings(data.settings.sound);
+  data.settings.supportMode = data.settings.supportMode === true;
 
   return {
     get data() { return data; },

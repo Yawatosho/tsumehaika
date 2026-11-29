@@ -12,6 +12,7 @@ import { VICTORY_MOTION } from '../js/motion.js';
 import { finishDelay } from '../js/sound-design.js';
 import { verifySound } from './sound-browser.mjs';
 import { verifyHintsCalendar } from './hints-calendar-browser.mjs';
+import { verifySupport } from './support-browser.mjs';
 import { SITE_URL } from '../js/ogp.js';
 
 const require = createRequire(import.meta.url);
@@ -40,7 +41,7 @@ const server = createServer(async (req, res) => {
 let browser;
 try {
   await new Promise((ready, reject) => server.once('error', reject).listen(0, '127.0.0.1', ready));
-  const base = process.argv.includes('--live-features') ? SITE_URL : `http://127.0.0.1:${server.address().port}${prefix}`;
+  const base = process.argv.includes('--live-features') || process.argv.includes('--live-support') ? SITE_URL : `http://127.0.0.1:${server.address().port}${prefix}`;
   await mkdir(screenshots, { recursive: true });
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const bank = JSON.parse(await readFile(join(root, 'data/shelf_puzzles.json'))).puzzles;
@@ -99,7 +100,9 @@ try {
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 760]);
   }
 
-  if (process.argv.includes('--features-only') || process.argv.includes('--live-features')) {
+  if (process.argv.includes('--support-only') || process.argv.includes('--live-support')) {
+    await verifySupport({ browser, base, screenshots, bank, schedule });
+  } else if (process.argv.includes('--features-only') || process.argv.includes('--live-features')) {
     await verifyHintsCalendar({ browser, base, screenshots, normal: bank, schedule });
   } else {
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
@@ -258,7 +261,7 @@ try {
   await menu.click();
   await desktop.getByRole('navigation').getByRole('link', { name: '遊び方' }).click();
   await desktop.getByRole('heading', { name: '遊び方', exact: true }).waitFor();
-  assert.equal(await desktop.locator('.help-section').count(), 3);
+  assert.equal(await desktop.locator('.help-section').count(), 5);
   await capture(desktop, 'help-1440');
   await desktop.getByRole('link', { name: '二手詰め・初級を試す', exact: true }).click();
   await desktop.waitForURL('**/play/SP-1001/');
@@ -736,6 +739,7 @@ try {
   assert.equal(await archive.getByRole('button', { name: '解答を見る', exact: true }).count(), 0);
   assert.deepEqual((await layout(archive)).ids, dailyBank[8].books);
   await verifyHintsCalendar({ browser, base, screenshots, normal: bank, schedule });
+  await verifySupport({ browser, base, screenshots, bank, schedule });
   await verifySound(browser, base, screenshots, normal, errors);
   assert.deepEqual(errors, []);
   console.log(`Chrome ${browser.version()}: mobile 320/375/390/430, desktop 1440, saves, replay, keyboard, daily, and relative URL checks passed.`);

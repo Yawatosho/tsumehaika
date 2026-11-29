@@ -1,7 +1,7 @@
 import { dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 import { isCleared, recordStatus } from './storage.js?v=16';
-import { bookSpine, progress } from './ui.js?v=38';
+import { bookSpine, progress } from './ui.js?v=39';
 import { dailyCalendar } from './calendar-ui.js?v=1';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
@@ -143,6 +143,16 @@ export function helpPage(catalog, data) {
     <section class="help-section">
       <h2>抜き取りと差し込みで一手</h2>
       <p>指定手数以内に10冊すべてが昇順になれば正解です。手数を使い切ったら「戻す」か「やり直す」で再開できます。</p>
+    </section>
+    <section class="help-section">
+      <h2>一手一手がつながる、唯一解のパズル</h2>
+      <p>すべての問題は、指定手数で完成する「本の並びの変化」が一通りの、唯一解のパズルです。</p>
+      <p>正しい移動でも、順番を自由に入れ替えてよいわけではありません。先に作った並びが、次の一手の土台になります。「どの本を動かすか」と一緒に、「どの順番で動かすか」も考えてみてください。</p>
+    </section>
+    <section class="help-section">
+      <h2>つながりを見つけるサポートモード</h2>
+      <p>問題画面の「サポートモード」をオンにすると、背表紙の数字が小さい順に1〜10になります。正しくつながっている本には元の色が残り、それ以外は灰色になります。</p>
+      <p>正しいつながりは、左端と1、1と2から9と10まで、10と右端の計11か所です。たとえば、4と5がこの順で隣り合っていれば、棚のどの位置でも色が付きます。移動後の並びに合わせて色が更新されるので、つながりの増減を確かめながら考えられます。</p>
     </section>
     <aside class="analytics-note" aria-label="アクセス解析について">
       <h2>アクセス解析について</h2>

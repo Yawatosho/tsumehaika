@@ -2,11 +2,11 @@ import { booksFor } from './books.js?v=5';
 import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoMidnight, shareText, tokyoDate } from './daily.js?v=33';
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
-import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=16';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=38';
-import { cover, moveDescription, playHeader, shelf, updateShelfOrder, updateShelfSelection } from './ui.js?v=38';
+import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=17';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=39';
+import { cover, moveDescription, playHeader, shelf, updateShelfAppearance, updateShelfOrder, updateShelfSelection } from './ui.js?v=39';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
-import { savePuzzleImage } from './puzzle-image.js?v=28';
+import { savePuzzleImage } from './puzzle-image.js?v=29';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
 import { finishDelay } from './sound-design.js?v=3';
 import { trackPageView } from './analytics.js?v=31';
@@ -16,6 +16,7 @@ import { xIntentURL } from './sharing.js?v=1';
 import { hintPresentation } from './hints.js?v=1';
 import { dailyEntry, validMonth } from './calendar.js?v=1';
 import { dailyCalendarDetail } from './calendar-ui.js?v=1';
+import { displayBooks, supportState } from './support.js?v=1';
 
 // Keep relative assets and hash links rooted at the app on every static entry page.
 document.querySelector('base').href = APP_BASE.href;
@@ -143,7 +144,7 @@ function openPlay(puzzle, day) {
 
 function mountPlay() {
   const { puzzle, day, replay } = session;
-  main.innerHTML = playHeader(puzzle, day, replay);
+  main.innerHTML = playHeader(puzzle, day, replay, store.data.settings.supportMode);
   updatePlay();
   if (day) updateDailyNotice(tokyoDate());
 }
@@ -233,10 +234,12 @@ function updateCounter(cursor, puzzle, game, replay) {
 }
 
 function updatePlay({ restoreBook, keepShelf = false } = {}) {
-  const { replay, game, puzzle, designs } = session;
+  const { replay, game, puzzle } = session;
   const selection = replay ? [] : session.selection;
   const cursor = replay?.cursor ?? game.cursor;
   const books = replay ? replay.states[cursor] : game.books;
+  const support = store.data.settings.supportMode ? supportState(books) : null;
+  const designs = displayBooks(books, session.designs, Boolean(support));
   const step = replay ? puzzle.solution[cursor] : null;
   const hint = replay?.firstMoveOnly ? hintPresentation(puzzle, designs, replay.hintLevel) : null;
   const preview = hint ? hint.preview : step ? { from_index: step.from_index, count: step.count, to_index: step.to_index } : null;
@@ -248,6 +251,13 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
     if (!board.firstElementChild) board.innerHTML = shelf(books, designs);
     updateShelfOrder(board, books, !replay && game.canMove);
     if (!replay?.firstMoveOnly) updateCounter(cursor, puzzle, game, replay);
+  }
+  updateShelfAppearance(board, books, designs, support);
+  const supportCount = document.querySelector('#support-count');
+  if (supportCount) {
+    supportCount.hidden = !support;
+    supportCount.textContent = support ? `つながり ${support.count} / 11` : '';
+    document.querySelector('#support-note').hidden = !support;
   }
   updateShelfSelection(board, books, designs, { selection, preview });
   const prompt = document.querySelector('#board-prompt');
@@ -279,6 +289,8 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
     for (const name of ['victory-motion', 'awaiting-result', 'awaiting-details']) result.classList.toggle(name, staged);
     result.inert = staged;
     if (!completed) document.querySelector('#result-announcement').textContent = '';
+  }
+  if (!replay) {
     document.querySelector('#history-count').textContent = game.cursor ? `${game.cursor}手` : '';
     const moves = game.moves.slice(0, cursor);
     document.querySelector('#history').innerHTML = moves.length
@@ -573,7 +585,7 @@ main.addEventListener('click', async event => {
     const status = main.querySelector('#image-status');
     status.textContent = '';
     try {
-      savePuzzleImage(active);
+      savePuzzleImage({ ...active, designs: displayBooks(game.books, active.designs, store.data.settings.supportMode), supportMode: store.data.settings.supportMode });
     } catch {
       status.textContent = '問題画像を保存できませんでした。';
     }
@@ -656,6 +668,13 @@ main.addEventListener('input', event => {
 });
 
 main.addEventListener('change', event => {
+  if (event.target.id === 'support-mode' && session && !session.replay) {
+    settleBoardMotion(session);
+    store.data.settings.supportMode = event.target.checked;
+    store.save();
+    updatePlay({ keepShelf: true });
+    return;
+  }
   if (event.target.dataset.sound) {
     updateSoundControl(event.target);
     if (event.isTrusted) audio.activate();

@@ -11,6 +11,7 @@
   --color-mint: #70c2b0;
   --color-shelf: #b9c5cf;
   --color-indicator: #dfe5ea;
+  --color-book-muted: #cbd1d7;
   --ink-blue: #376b99;
   --ink-coral: #a03d49;
   --ink-mint: #28685b;
@@ -532,6 +533,11 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
   font-size: .83rem;
 }
 #restart-feedback:not(:empty) { margin-block: 0 var(--space-md); }
+.support-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 2px; color: var(--color-muted); font-size: .8rem; }
+.support-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; cursor: pointer; }
+.support-toggle input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink-blue); }
+.support-count { font-family: var(--digits), var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.support-note { margin: 0 0 10px; color: var(--color-muted); font-size: .76rem; }
 .secondary-actions {
   display: flex;
   flex-wrap: wrap;
