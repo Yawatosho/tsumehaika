@@ -136,7 +136,7 @@ export function playHeader(puzzle, day, replay, supportMode = false) {
       ${control('restart', replay ? '最初から' : 'やり直す', replay ? '最初から見る' : '初手からやり直す')}
     </div>`}
     ${day ? '<div id="daily-update" class="play-notice" aria-live="polite"></div>' : ''}
-    ${replay ? '' : `<div class="support-controls"><label class="support-toggle"><input type="checkbox" id="support-mode" aria-describedby="support-note"${supportMode ? ' checked' : ''}><span>サポートモード</span></label><span id="support-count" class="support-count" aria-live="polite"${supportMode ? '' : ' hidden'}></span></div><p id="support-note" class="support-note"${supportMode ? '' : ' hidden'}>1→2のような連番と、左端の1・右端の10が正しいつながりです。</p>`}
+    ${replay ? '' : `<div class="support-controls"><label class="support-toggle"><span>サポート</span><input type="checkbox" role="switch" id="support-mode" aria-describedby="support-note"${supportMode ? ' checked' : ''}></label><span id="support-count" class="support-count" aria-live="polite"${supportMode ? '' : ' hidden'}></span></div><p id="support-note" class="support-note"${supportMode ? '' : ' hidden'}>1→2のような連番と、左端の1・右端の10が正しいつながりです。</p>`}
     <div class="secondary-actions${firstMoveOnly ? ' hint-actions' : !day && !replay ? ' puzzle-actions' : ''}" role="group" aria-label="補助操作">
       ${replay ? `${firstMoveOnly && replay.hintLevel < 3 ? '<button class="button primary" type="button" data-action="next-hint">もう少しヒントを見る</button>' : ''}${auxiliaryButton('close-solution', 'プレイに戻る')}` : `
         ${day ? '' : `<div class="secondary-actions-start">${auxiliaryButton('hint', 'ヒント')}

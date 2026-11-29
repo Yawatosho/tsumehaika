@@ -31,7 +31,10 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
         || expected[index - 1] === rank - 1 || expected[index + 1] === rank + 1;
       assert.equal(rendered[index].linked, String(correct));
       assert.ok(rendered[index].label.includes(`本 ${rank} `));
-      if (correct && originalColors) assert.equal(rendered[index].color, originalColors[rank]);
+      if (correct) {
+        assert.equal(rendered[index].token, 'var(--color-mint)');
+        assert.equal(rendered[index].color, 'rgb(112, 194, 176)');
+      }
       if (!correct) assert.equal(rendered[index].token, 'var(--color-book-muted)');
     }
     if (await page.locator('#support-count').count()) {
@@ -59,7 +62,7 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
       const originalLabels = await labelsOf(page);
       const originalColors = await page.locator('#board .book').evaluateAll(nodes => Object.fromEntries(nodes.map(node =>
         [node.dataset.bookId, getComputedStyle(node.querySelector('.spine')).backgroundColor])));
-      const toggle = page.getByRole('checkbox', { name: 'サポートモード', exact: true });
+      const toggle = page.getByRole('switch', { name: 'サポート', exact: true });
       assert.equal(await toggle.isChecked(), false);
       await page.locator('[data-index="0"]').click();
       await page.locator('[data-index="1"]').click();

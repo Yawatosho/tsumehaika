@@ -14,6 +14,6 @@ export function displayBooks(books, designs, enabled) {
   if (!enabled) return designs;
   const { linkedBooks } = supportState(books);
   return designs.map((book, rank) => book ? {
-    ...book, code: String(rank), color: linkedBooks.has(rank) ? book.color : 'book-muted',
+    ...book, code: String(rank), color: linkedBooks.has(rank) ? 'mint' : 'book-muted',
   } : book);
 }

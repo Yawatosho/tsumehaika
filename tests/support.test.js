@@ -24,7 +24,7 @@ test('support checks all 11 ascending connections, including isolated correct en
   assert.deepEqual(ends.linkedBooks, new Set([1, 10]));
 });
 
-test('correct adjacent pairs keep their colors anywhere; full color does not imply completion', () => {
+test('correct adjacent pairs are recognized anywhere; full color does not imply completion', () => {
   const shifted = [6, 7, 8, 9, 10, 1, 2, 3, 4, 5];
   const result = supportState(shifted);
   assert.equal(result.count, 8);
@@ -44,7 +44,7 @@ test('all 725 puzzle paths retain fixed ranks and bindings without modifying the
         const linked = (index === 0 && rank === 1) || (index === 9 && rank === 10)
           || books[index - 1] === rank - 1 || books[index + 1] === rank + 1;
         assert.equal(supported[rank].code, String(rank));
-        assert.equal(supported[rank].color, linked ? designs[rank].color : 'book-muted');
+        assert.equal(supported[rank].color, linked ? 'mint' : 'book-muted');
         assert.equal(supported[rank].height, designs[rank].height);
         assert.equal(supported[rank].letter, designs[rank].letter);
       }
