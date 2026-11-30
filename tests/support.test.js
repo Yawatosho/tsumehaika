@@ -4,7 +4,7 @@ import test from 'node:test';
 import { booksFor } from '../js/books.js';
 import { GOAL } from '../js/game.js';
 import { solutionStates } from '../js/problems.js';
-import { displayBooks, supportState } from '../js/support.js';
+import { displayBooks, supportState, SUPPORT_COLORS } from '../js/support.js';
 import { createStore, SAVE_KEY } from '../js/storage.js';
 
 const load = name => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
@@ -19,6 +19,11 @@ test('support checks all 11 ascending connections, including isolated correct en
   assert.deepEqual(result.links, [true, false, true, true, false, false, false, false, true, true, false]);
   assert.equal(result.count, 5);
   assert.deepEqual(result.linkedBooks, new Set([1, 3, 4, 5, 6, 7, 8]));
+  assert.deepEqual(result.groups, [[1], [3, 4, 5], [6, 7, 8]]);
+  const displayed = displayBooks(books, booksFor(puzzles[0]), true);
+  assert.equal(displayed[1].color, 'mint');
+  for (const rank of [3, 4, 5]) assert.equal(displayed[rank].color, 'blue');
+  for (const rank of [6, 7, 8]) assert.equal(displayed[rank].color, 'yellow');
   const ends = supportState([1, 9, 7, 5, 3, 8, 6, 4, 2, 10]);
   assert.equal(ends.count, 2);
   assert.deepEqual(ends.linkedBooks, new Set([1, 10]));
@@ -44,16 +49,32 @@ test('all 725 puzzle paths retain fixed ranks and bindings without modifying the
         const linked = (index === 0 && rank === 1) || (index === 9 && rank === 10)
           || books[index - 1] === rank - 1 || books[index + 1] === rank + 1;
         assert.equal(supported[rank].code, String(rank));
-        assert.equal(supported[rank].color, linked ? 'mint' : 'book-muted');
+        if (linked) assert.ok(SUPPORT_COLORS.includes(supported[rank].color));
+        else assert.equal(supported[rank].color, 'book-muted');
         assert.equal(supported[rank].height, designs[rank].height);
-        assert.equal(supported[rank].letter, designs[rank].letter);
+        assert.equal(supported[rank].letter, '');
       }
+      assert.deepEqual(new Set(state.groups.flat()), state.linkedBooks);
+      const groupColors = state.groups.map(group => {
+        const color = supported[group[0]].color;
+        assert.ok(group.every(rank => supported[rank].color === color));
+        return color;
+      });
+      assert.equal(new Set(groupColors).size, state.groups.length);
       assert.equal(displayBooks(books, designs, false), designs);
       if (state.count === 11) assert.deepEqual(books, GOAL);
     }
     assert.equal(supportState(solutionStates(puzzle).at(-1)).count, 11);
     assert.deepEqual({ puzzle, designs }, original);
   }
+});
+
+test('six distinct colors cover the maximum six supported groups, including both end singletons', () => {
+  const books = [1, 4, 5, 8, 9, 2, 3, 6, 7, 10];
+  const state = supportState(books);
+  assert.deepEqual(state.groups, [[1], [4, 5], [8, 9], [2, 3], [6, 7], [10]]);
+  const displayed = displayBooks(books, booksFor(puzzles[0]), true);
+  assert.equal(new Set(state.groups.map(group => displayed[group[0]].color)).size, 6);
 });
 
 test('support preference defaults off in old saves and persists without changing records or attempts', () => {

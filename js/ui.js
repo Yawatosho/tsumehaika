@@ -66,10 +66,13 @@ export function updateShelfAppearance(board, books, designs, support) {
     const node = board.querySelector(`[data-book-id="${id}"]`);
     const book = designs[id];
     node.querySelector('.book-label b').textContent = book.code;
+    node.querySelector('.book-label > span').textContent = book.letter;
     node.querySelector('.spine').style.setProperty('--book-color', `var(--color-${book.color})`);
     node.dataset.supportLinked = support ? String(support.linkedBooks.has(id)) : '';
+    const groupIndex = support ? support.groups.findIndex(group => group.includes(id)) : -1;
+    node.dataset.supportGroup = groupIndex >= 0 ? String(groupIndex + 1) : '';
     node.setAttribute('aria-label', support
-      ? `本 ${book.code} ${support.linkedBooks.has(id) ? '正しいつながりあり' : '正しいつながりなし'}`
+      ? `本 ${book.code} ${groupIndex >= 0 ? `正しいつながりあり・固まり${groupIndex + 1}` : '正しいつながりなし'}`
       : `請求記号 ${book.code} ${book.letter}`);
   }
 }
@@ -136,7 +139,7 @@ export function playHeader(puzzle, day, replay, supportMode = false) {
       ${control('restart', replay ? '最初から' : 'やり直す', replay ? '最初から見る' : '初手からやり直す')}
     </div>`}
     ${day ? '<div id="daily-update" class="play-notice" aria-live="polite"></div>' : ''}
-    ${replay ? '' : `<div class="support-controls"><label class="support-toggle"><span>サポート</span><input type="checkbox" role="switch" id="support-mode" aria-describedby="support-note"${supportMode ? ' checked' : ''}></label><span id="support-count" class="support-count" aria-live="polite"${supportMode ? '' : ' hidden'}></span></div><p id="support-note" class="support-note"${supportMode ? '' : ' hidden'}>1→2のような連番と、左端の1・右端の10が正しいつながりです。</p>`}
+    ${replay ? '' : `<div class="support-controls"><label class="support-toggle"><span>サポート</span><input type="checkbox" role="switch" id="support-mode"${supportMode ? ' checked' : ''}></label></div>`}
     <div class="secondary-actions${firstMoveOnly ? ' hint-actions' : !day && !replay ? ' puzzle-actions' : ''}" role="group" aria-label="補助操作">
       ${replay ? `${firstMoveOnly && replay.hintLevel < 3 ? '<button class="button primary" type="button" data-action="next-hint">もう少しヒントを見る</button>' : ''}${auxiliaryButton('close-solution', 'プレイに戻る')}` : `
         ${day ? '' : `<div class="secondary-actions-start">${auxiliaryButton('hint', 'ヒント')}

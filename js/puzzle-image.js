@@ -59,11 +59,16 @@ export function savePuzzleImage({ puzzle, day, game, designs, supportMode = fals
     const x = 42 + index * 52;
     const spineHeight = 116 * book.height / 100;
     rectangle(x, baseline - spineHeight, 48, spineHeight, 4, color(book.color));
-    rectangle(x + 2, baseline - 51, 44, 41, 2, surface);
-    rectangle(x + 2, baseline - 33, 44, 1, 0, color('indicator'));
-    rectangle(x + 2, baseline - 20, 44, 1, 0, color('indicator'));
-    write(book.code, x + 24, baseline - 49, 14, 500, text, 'digits');
-    write(book.letter, x + 24, baseline - 31, 10, 500, text, 'digits');
+    if (supportMode) {
+      rectangle(x + 2, baseline - 39, 44, 29, 2, surface);
+      write(book.code, x + 24, baseline - 36, 18, 600, text, 'digits');
+    } else {
+      rectangle(x + 2, baseline - 51, 44, 41, 2, surface);
+      rectangle(x + 2, baseline - 33, 44, 1, 0, color('indicator'));
+      rectangle(x + 2, baseline - 20, 44, 1, 0, color('indicator'));
+      write(book.code, x + 24, baseline - 49, 14, 500, text, 'digits');
+      write(book.letter, x + 24, baseline - 31, 10, 500, text, 'digits');
+    }
   });
   rectangle(40, baseline + 3, 520, 3, 1, color('shelf'));
 

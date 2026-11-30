@@ -3,10 +3,10 @@ import { dailyPuzzle, isCalendarDate, makeDailySchedule, millisecondsUntilTokyoM
 import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=17';
-import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=40';
-import { cover, moveDescription, playHeader, shelf, updateShelfAppearance, updateShelfOrder, updateShelfSelection } from './ui.js?v=40';
+import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=42';
+import { cover, moveDescription, playHeader, shelf, updateShelfAppearance, updateShelfOrder, updateShelfSelection } from './ui.js?v=41';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
-import { savePuzzleImage } from './puzzle-image.js?v=29';
+import { savePuzzleImage } from './puzzle-image.js?v=30';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
 import { finishDelay } from './sound-design.js?v=3';
 import { trackPageView } from './analytics.js?v=31';
@@ -16,7 +16,7 @@ import { xIntentURL } from './sharing.js?v=1';
 import { hintPresentation } from './hints.js?v=1';
 import { dailyEntry, validMonth } from './calendar.js?v=1';
 import { dailyCalendarDetail } from './calendar-ui.js?v=1';
-import { displayBooks, supportState } from './support.js?v=2';
+import { displayBooks, supportState } from './support.js?v=3';
 
 // Keep relative assets and hash links rooted at the app on every static entry page.
 document.querySelector('base').href = APP_BASE.href;
@@ -253,12 +253,6 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
     if (!replay?.firstMoveOnly) updateCounter(cursor, puzzle, game, replay);
   }
   updateShelfAppearance(board, books, designs, support);
-  const supportCount = document.querySelector('#support-count');
-  if (supportCount) {
-    supportCount.hidden = !support;
-    supportCount.textContent = support ? `つながり ${support.count} / 11` : '';
-    document.querySelector('#support-note').hidden = !support;
-  }
   updateShelfSelection(board, books, designs, { selection, preview });
   const prompt = document.querySelector('#board-prompt');
   prompt.hidden = completed;

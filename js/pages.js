@@ -1,7 +1,7 @@
 import { dateLabel, recentDailyPuzzles } from './daily.js?v=33';
 import { chapterName, DIFFICULTIES, moveTitle, numberOf } from './problems.js?v=28';
 import { isCleared, recordStatus } from './storage.js?v=16';
-import { bookSpine, progress } from './ui.js?v=40';
+import { bookSpine, progress } from './ui.js?v=41';
 import { dailyCalendar } from './calendar-ui.js?v=1';
 
 const clearedCount = (data, puzzles) => puzzles.filter(puzzle => isCleared(data.records[puzzle.id])).length;
@@ -145,14 +145,16 @@ export function helpPage(catalog, data) {
       <p>指定手数以内に10冊すべてが昇順になれば正解です。手数を使い切ったら「戻す」か「やり直す」で再開できます。</p>
     </section>
     <section class="help-section">
-      <h2>一手一手がつながる、唯一解のパズル</h2>
-      <p>すべての問題は、指定手数で完成する「本の並びの変化」が一通りの、唯一解のパズルです。</p>
-      <p>正しい移動でも、順番を自由に入れ替えてよいわけではありません。先に作った並びが、次の一手の土台になります。「どの本を動かすか」と一緒に、「どの順番で動かすか」も考えてみてください。</p>
+      <h2>正解への道筋は、ただ一つ。</h2>
+      <p>ツメハイカの問題は、すべて唯一解です。<br>指定された手数で本を正しく並べる手順は、たった一通りしかありません。</p>
+      <p>どの本を、どこに、どの順番で動かすか。<br>一見遠回りに思える一手が、次の一手への布石になることもあります。</p>
+      <p>一手一手のつながりを考えながら、唯一の解答を見つけてください。</p>
     </section>
     <section class="help-section">
       <h2>サポート</h2>
-      <p>問題画面の「サポート」スイッチをオンにすると、背表紙の数字が小さい順に1〜10になります。正しくつながっている本はミント色、それ以外は灰色で表示します。途中でも切り替えられ、オフにすると元の番号と色に戻ります。</p>
+      <p>問題画面の「サポート」スイッチをオンにすると、背表紙は1〜10の数字だけの表示になります。正しくつながった本は、固まりごとに色分けします。つながりのない本は灰色で表示します。</p>
       <p>正しいつながりは、左端と1、1と2から9と10まで、10と右端の計11か所です。たとえば、4と5がこの順で隣り合っていれば、棚のどの位置でも色が付きます。移動後の並びに合わせて色が更新されるので、つながりの増減を確かめながら考えられます。</p>
+      <p>途中でも切り替えられ、オフにすると元の番号・アルファベット・配色に戻ります。</p>
     </section>
     <aside class="analytics-note" aria-label="アクセス解析について">
       <h2>アクセス解析について</h2>

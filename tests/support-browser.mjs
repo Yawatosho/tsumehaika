@@ -25,23 +25,28 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
       linked: node.dataset.supportLinked, label: node.getAttribute('aria-label'),
       color: getComputedStyle(node.querySelector('.spine')).backgroundColor,
       token: node.querySelector('.spine').style.getPropertyValue('--book-color'),
+      group: node.dataset.supportGroup,
+      letter: node.querySelector('.book-label > span').textContent,
+      letterVisible: getComputedStyle(node.querySelector('.book-label > span')).display !== 'none',
     })));
     for (const [index, rank] of expected.entries()) {
       const correct = index === 0 && rank === 1 || index === 9 && rank === 10
         || expected[index - 1] === rank - 1 || expected[index + 1] === rank + 1;
       assert.equal(rendered[index].linked, String(correct));
       assert.ok(rendered[index].label.includes(`本 ${rank} `));
-      if (correct) {
-        assert.equal(rendered[index].token, 'var(--color-mint)');
-        assert.equal(rendered[index].color, 'rgb(112, 194, 176)');
-      }
+      assert.equal(rendered[index].letter, '');
+      assert.equal(rendered[index].letterVisible, false);
+      if (correct) assert.notEqual(rendered[index].token, 'var(--color-book-muted)');
       if (!correct) assert.equal(rendered[index].token, 'var(--color-book-muted)');
     }
-    if (await page.locator('#support-count').count()) {
-      const row = [0, ...expected, 11];
-      const count = row.slice(0, -1).filter((rank, index) => row[index + 1] === rank + 1).length;
-      assert.equal(await page.locator('#support-count').textContent(), `つながり ${count} / 11`);
+    const groupColors = new Map();
+    for (const book of rendered.filter(book => book.linked === 'true')) {
+      if (groupColors.has(book.group)) assert.equal(book.color, groupColors.get(book.group));
+      groupColors.set(book.group, book.color);
     }
+    assert.equal(new Set(groupColors.values()).size, groupColors.size);
+    assert.equal(await page.locator('#support-count').count(), 0);
+    assert.equal(await page.locator('#support-note').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   }
   try {
@@ -60,6 +65,7 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
       await page.goto(base + `play/${puzzle.id}/`);
       await page.locator('#board .book').first().waitFor();
       const originalLabels = await labelsOf(page);
+      const originalLetters = await page.locator('#board .book-label > span:first-of-type').allTextContents();
       const originalColors = await page.locator('#board .book').evaluateAll(nodes => Object.fromEntries(nodes.map(node =>
         [node.dataset.bookId, getComputedStyle(node.querySelector('.spine')).backgroundColor])));
       const toggle = page.getByRole('switch', { name: 'サポート', exact: true });
@@ -79,6 +85,7 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
       await toggle.focus();
       await page.keyboard.press('Space');
       assert.deepEqual(await labelsOf(page), originalLabels);
+      assert.deepEqual(await page.locator('#board .book-label > span:first-of-type').allTextContents(), originalLetters);
       await page.keyboard.press('Space');
       await checkSupport(page, puzzle.books, originalColors);
       if ([320, 390, 1440].includes(width)) await capture(page, `support-initial-${width}`);
@@ -129,7 +136,7 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
         assert.equal((await saveOf(page)).records[puzzle.id].solved, true);
         assert.equal((await saveOf(page)).records[puzzle.id].hinted, undefined);
         assert.equal((await saveOf(page)).records[puzzle.id].viewed, undefined);
-        assert.equal(await page.locator('#support-count').textContent(), 'つながり 11 / 11');
+        assert.equal(await page.locator('#support-count').count(), 0);
         await checkSupport(page, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], originalColors);
         await page.getByRole('button', { name: 'ヒント', exact: true }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'ヒントを見る', exact: true }).click();
@@ -162,8 +169,9 @@ export async function verifySupport({ browser, base, screenshots, bank, schedule
       await toggle.uncheck();
       assert.ok((await labelsOf(page)).every(code => /^\d{3}$/.test(code)));
       await page.goto(base + '#/help');
-      await page.getByRole('heading', { name: '一手一手がつながる、唯一解のパズル', exact: true }).waitFor();
-      assert.ok(await page.getByText('指定手数で完成する「本の並びの変化」', { exact: false }).count());
+      await page.getByRole('heading', { name: '正解への道筋は、ただ一つ。', exact: true }).waitFor();
+      assert.ok(await page.getByText('指定された手数で本を正しく並べる手順は、たった一通りしかありません。', { exact: false }).count());
+      assert.ok(await page.getByText('固まりごとに色分けします。', { exact: false }).count());
       if (width === 390) await capture(page, 'support-help-390');
     }
     assert.deepEqual(errors, []);

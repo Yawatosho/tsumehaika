@@ -12,6 +12,8 @@
   --color-shelf: #b9c5cf;
   --color-indicator: #dfe5ea;
   --color-book-muted: #cbd1d7;
+  --color-lavender: #ad9bd6;
+  --color-peach: #e7ad77;
   --ink-blue: #376b99;
   --ink-coral: #a03d49;
   --ink-mint: #28685b;
@@ -445,6 +447,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
 .book-label > * { display: grid; place-content: center; }
 .book-label b { font-weight: 500; }
 .book-label > span { border-top: 1px solid var(--color-indicator); font-size: .7em; }
+.support-mode .book-label { grid-template-rows: 1.9em; font-size: clamp(.95rem, 4vw, 1.35rem); }
+.support-mode .book-label > span { display: none; }
 .shelf-plank { height: 3px; margin-top: 3px; border-radius: 2px; background: var(--color-shelf); transition: background-color var(--motion-fast); }
 .finished .shelf-plank { background: var(--color-mint); }
 .gaps {
@@ -540,8 +544,6 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink-blue
 .support-toggle input::before { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--color-surface); transition: transform 120ms ease-out; }
 .support-toggle input:checked { border-color: var(--color-mint); background: var(--color-mint); }
 .support-toggle input:checked::before { transform: translateX(15px); }
-.support-count { font-family: var(--digits), var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.support-note { margin: 0 0 10px; color: var(--color-muted); font-size: .76rem; }
 .secondary-actions {
   display: flex;
   flex-wrap: wrap;
