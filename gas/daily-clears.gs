@@ -82,11 +82,16 @@ function clearSheet_() {
 function clearRows_(sheet, date) {
   const last = sheet.getLastRow();
   if (last < 2) return [];
-  const pattern = `^${date}(?:/DAILY-[0-9]+)?$`;
-  const first = sheet.getRange(2, 1, last - 1, 1).createTextFinder(pattern).useRegularExpression(true).findNext()?.getRow();
-  if (!first) return [];
-  const match = new RegExp(pattern);
-  return sheet.getRange(first, 1, last - first + 1, 2).getValues().filter(([key]) => match.test(key));
+  const timeZone = sheet.getParent().getSpreadsheetTimeZone();
+  const rows = sheet.getRange(2, 1, last - 1, 2).getValues();
+  const matches = [];
+  for (const [value, hash] of rows) {
+    if (!hash) continue;
+    // Sheets can store an ISO date as a date cell and render it in a different format.
+    const key = value instanceof Date ? Utilities.formatDate(value, timeZone, 'yyyy-MM-dd') : value;
+    if (key === date || (typeof key === 'string' && key.startsWith(`${date}/DAILY-`))) matches.push([key, hash]);
+  }
+  return matches;
 }
 
 function respond_(action) {

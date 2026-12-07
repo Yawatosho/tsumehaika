@@ -17,23 +17,22 @@ test('GAS assigns a daily rank from date and anonymous ID and preserves legacy r
   let sheetId;
   const sheet = {
     getLastRow: () => rows.length,
+    getParent: () => ({ getSpreadsheetTimeZone: () => 'America/Los_Angeles' }),
     getRange(start, column, count, width) {
       if (start === 'A:A') return { setNumberFormat: format => { dateFormat = format; } };
       const selected = rows.slice(start - 1, start - 1 + count).map(row => row.slice(column - 1, column - 1 + width));
-      return {
-        getValues: () => selected,
-        createTextFinder: pattern => ({ useRegularExpression: () => ({ findNext() {
-          const index = selected.findIndex(row => new RegExp(pattern).test(row[0]));
-          return index < 0 ? null : { getRow: () => start + index };
-        } }) }),
-      };
+      return { getValues: () => selected };
     },
     appendRow(row) { if (rows.length) assert.equal(locked, true); rows.push([...row]); },
     setFrozenRows: count => assert.equal(count, 1),
   };
   const context = {
-    console, Utilities: {
-      formatDate: (_, zone) => { assert.equal(zone, 'Asia/Tokyo'); return today; },
+    Date, console, Utilities: {
+      formatDate: (value, zone) => {
+        if (zone === 'Asia/Tokyo') return today;
+        assert.equal(zone, 'America/Los_Angeles');
+        return new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(value);
+      },
       DigestAlgorithm: { SHA_256: 'sha256' }, computeDigest: (alg, value) => createHash(alg).update(value).digest(),
       base64EncodeWebSafe: bytes => bytes.toString('base64url'),
     },
@@ -72,6 +71,10 @@ test('GAS assigns a daily rank from date and anonymous ID and preserves legacy r
   assert.equal(rows.length, 3);
   assert.deepEqual(rows.at(-1), [startDate, createHash('sha256').update(`${startDate}/${secondId}`).digest('base64url')]);
   assert.equal(get().count, 2);
+  rows[2][0] = new Date('2028-02-29T08:00:00Z');
+  assert.equal(get().count, 2);
+  assert.deepEqual(post(secondId), { ok: true, count: 2, rank: 2 });
+  assert.equal(rows.length, 3);
 
   today = '2028-03-01';
   assert.equal(post(firstId, { date: startDate }).error, 'not_today');
