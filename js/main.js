@@ -4,7 +4,7 @@ import { Game, selectBook } from './game.js?v=20';
 import { catalogFrom, dailyBankFrom, moveTitle, solutionStates, DIFFICULTIES } from './problems.js?v=28';
 import { attemptKey, createStore, hasStartedAttempt, hintLevelOf, openAttempt, recordFinish, recordHint, recordViewed } from './storage.js?v=17';
 import { catalogPage, dailyArchivePage, dailyUnavailablePage, helpPage, recordsPage, settingsPage } from './pages.js?v=42';
-import { cover, moveDescription, playHeader, shelf, updateShelfAppearance, updateShelfOrder, updateShelfSelection } from './ui.js?v=41';
+import { cover, moveDescription, playHeader, shelf, updateShelfAppearance, updateShelfOrder, updateShelfSelection } from './ui.js?v=42';
 import { captureShelf, playResultReveal, playShelfMove, playShelfWave, VICTORY_MOTION } from './motion.js?v=17';
 import { savePuzzleImage } from './puzzle-image.js?v=30';
 import { bindAudioVisibility, createAudio } from './audio.js?v=34';
@@ -17,6 +17,7 @@ import { hintPresentation } from './hints.js?v=1';
 import { dailyEntry, validMonth } from './calendar.js?v=1';
 import { dailyCalendarDetail } from './calendar-ui.js?v=1';
 import { displayBooks, supportState } from './support.js?v=3';
+import { dailyClearsEnabled, dailyClearProgress, loadDailyClearCount, submitDailyClear } from './daily-clears.js?v=2';
 
 // Keep relative assets and hash links rooted at the app on every static entry page.
 document.querySelector('base').href = APP_BASE.href;
@@ -136,20 +137,26 @@ function openPlay(puzzle, day) {
   session = {
     puzzle, day, designs: booksFor(puzzle), game, attempt: game.moves.length ? attempt : null,
     selection: [], replay: null, boardMotion: [], victory: null, restartUndo: null,
+    dailyClears: dailyClearsEnabled && date === tokyoDate() ? dailyClearProgress(date) : null,
   };
   persist(session);
   mountPlay();
+  if (session.dailyClears) refreshDailyClears(session);
   if (game.complete && game.cursor > puzzle.min_moves) audio.play('over');
 }
 
 function mountPlay() {
   const { puzzle, day, replay } = session;
-  main.innerHTML = playHeader(puzzle, day, replay, store.data.settings.supportMode);
+  main.innerHTML = playHeader(puzzle, day, replay, store.data.settings.supportMode, Boolean(session.dailyClears));
   updatePlay();
   if (day) updateDailyNotice(tokyoDate());
 }
 
 function updateDailyNotice(today) {
+  if (session.day.date !== today) {
+    session.dailyClears = null;
+    renderDailyClears(session);
+  }
   if (!session.replay && session.day.date < today && !main.querySelector('[data-action="solution"]')) {
     mountPlay();
     return;
@@ -159,6 +166,53 @@ function updateDailyNotice(today) {
   if (available === Boolean(notice.firstElementChild)) return;
   notice.innerHTML = available
     ? '<p>新しい問題が公開されました</p><a class="button" href="#/daily">新しい問題へ</a>' : '';
+}
+
+const clearNumber = new Intl.NumberFormat('ja-JP');
+
+function renderDailyClears(active) {
+  if (session !== active || active.replay) return;
+  const stats = active.dailyClears;
+  const total = main.querySelector('#daily-clear-count');
+  if (total) {
+    total.hidden = stats?.count === undefined;
+    const label = total.hidden ? '' : `クリア ${clearNumber.format(stats.count)}人`;
+    if (total.textContent !== label) total.textContent = label;
+  }
+  const rank = main.querySelector('#daily-clear-rank');
+  if (rank) {
+    rank.hidden = !stats?.rank || Boolean(active.victory);
+    const label = rank.hidden ? '' : `あなたは${clearNumber.format(stats.rank)}人目の正解者でした`;
+    if (rank.textContent !== label) rank.textContent = label;
+  }
+}
+
+function refreshDailyClears(active) {
+  if (!active.dailyClears || active.day.date !== tokyoDate()) return;
+  if (active.dailyClears.pending) void registerDailyClear(active);
+  else void loadDailyClearCount(active.day.date).then(count => {
+    if (!active.dailyClears) return;
+    active.dailyClears.count = Math.max(active.dailyClears.count ?? 0, count);
+    renderDailyClears(active);
+  }).catch(() => {});
+}
+
+async function registerDailyClear(active) {
+  const stats = active.dailyClears;
+  if (!stats || stats.rank || stats.submitting || active.day.date !== tokyoDate()) return;
+  stats.pending = true;
+  stats.submitting = true;
+  try {
+    const { count, rank } = await submitDailyClear(active.day.date);
+    stats.count = Math.max(stats.count ?? 0, count);
+    stats.rank = rank;
+    stats.pending = false;
+    renderDailyClears(active);
+  } catch {
+    // Retry the notification on reopening the puzzle or reconnecting that day.
+  } finally {
+    stats.submitting = false;
+  }
 }
 
 function upcomingPuzzle(puzzle) {
@@ -181,6 +235,7 @@ function resultHTML(active) {
       <div>
         <h2 id="result-title">${over ? '配架完了' : '<span class="result-check" aria-hidden="true"></span>正解'}</h2>
         ${assisted ? '<p class="result-note">解答閲覧後</p>' : hinted ? '<p class="result-note">ヒント使用正解</p>' : ''}
+        ${!over && !assisted && active.dailyClears ? '<p id="daily-clear-rank" class="result-note" role="status" hidden></p>' : ''}
       </div>
       <p class="result-count"><span class="result-moves"><b>${game.cursor}</b>手</span>${countDetail ? `<span class="result-note">${countDetail}</span>` : ''}</p>
     </div>
@@ -283,6 +338,7 @@ function updatePlay({ restoreBook, keepShelf = false } = {}) {
     for (const name of ['victory-motion', 'awaiting-result', 'awaiting-details']) result.classList.toggle(name, staged);
     result.inert = staged;
     if (!completed) document.querySelector('#result-announcement').textContent = '';
+    renderDailyClears(session);
   }
   if (!replay) {
     document.querySelector('#history-count').textContent = game.cursor ? `${game.cursor}手` : '';
@@ -344,6 +400,7 @@ function revealVictoryDetails(active, animate = false) {
   const result = document.querySelector('#result');
   result.classList.remove('awaiting-details');
   active.victory = null;
+  renderDailyClears(active);
   if (animate) {
     const details = result.querySelectorAll('.result-count, .result-actions');
     active.boardMotion.push(...playResultReveal(details, VICTORY_MOTION.detailsDuration));
@@ -422,6 +479,9 @@ function insert(active, to, keyboard = false) {
   if (active.attempt) delete active.attempt.result;
   persist(active);
   const finish = !game.complete ? null : game.cursor <= active.puzzle.min_moves ? 'success' : 'over';
+  if (finish === 'success' && active.attempt.result === 'solved' && active.dailyClears) {
+    void registerDailyClear(active);
+  }
   if (before && finish === 'success') active.victory = { keyboard };
   updatePlay({ restoreBook: keyboard && game.canMove ? moved[0] : undefined });
   const movement = animateMove(active, before, moved);
@@ -698,6 +758,7 @@ reduced.addEventListener('change', event => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && session) settleBoardMotion(session);
 });
+window.addEventListener('online', () => { if (session?.dailyClears) refreshDailyClears(session); });
 
 function watchTokyoDate() {
   let lastDate = tokyoDate();

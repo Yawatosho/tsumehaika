@@ -109,7 +109,7 @@ function auxiliaryButton(action, label) {
   return `<button class="button" type="button" data-action="${action}">${actionIcon(action, 16)}<span>${label}</span></button>`;
 }
 
-export function playHeader(puzzle, day, replay, supportMode = false) {
+export function playHeader(puzzle, day, replay, supportMode = false, dailyClears = false) {
   const firstMoveOnly = replay?.firstMoveOnly;
   const solutionAvailable = !day || day.date < tokyoDate();
   const level = [replay && moveTitle(puzzle.min_moves), !day && DIFFICULTIES[puzzle.relative_difficulty]].filter(Boolean).join(' ／ ');
@@ -119,6 +119,7 @@ export function playHeader(puzzle, day, replay, supportMode = false) {
         <p class="problem-meta">${day ? `<span class="daily-kicker">今日の一問</span> <time datetime="${day.date}">${dateLabel(day.date)}</time>` : `第${numberOf(puzzle)}問`}</p>
         <h1 id="page-title" tabindex="-1">${firstMoveOnly ? '初手のヒント' : replay ? '解答手順' : moveTitle(puzzle.min_moves)}</h1>
         ${level ? `<p class="problem-level">${level}</p>` : ''}
+        ${dailyClears && !replay ? '<p id="daily-clear-count" class="problem-meta" hidden></p>' : ''}
       </div>
       ${firstMoveOnly ? '' : `<div class="counter">
         <div class="counter-readout" aria-live="polite" aria-atomic="true"><span class="counter-label">${replay ? '再生手数' : '手数'}</span>
